@@ -11,6 +11,8 @@ import 'models.dart';
 /// Tüm veriyi telefonda tek bir JSON dosyasında tutar (sunucu yok).
 class AppStore extends ChangeNotifier {
   static const int freeMonthlyJobLimit = 10;
+  /// Tanıtım kampanyası: ilk kullanımdan itibaren bu kadar gün tüm Pro özellikleri ücretsiz.
+  static const int trialDays = 14;
   static const String _fileName = 'usta_data.json';
 
   final List<Customer> customers = [];
@@ -34,8 +36,29 @@ class AppStore extends ChangeNotifier {
         debugPrint('Veri okunamadı: $e');
       }
     }
+    // Satın alma altyapısı henüz yok: eski test anahtarından kalan Pro kapatılır.
+    settings.isPro = false;
+    if (settings.trialStart == null) {
+      settings.trialStart = DateTime.now();
+      _changed();
+    }
     notifyListeners();
   }
+
+  /// Denemenin kalan günü (0 = bitti).
+  int get trialDaysLeft {
+    final start = settings.trialStart;
+    if (start == null) return trialDays;
+    final end = start.add(const Duration(days: trialDays));
+    final left = end.difference(DateTime.now());
+    if (left.isNegative) return 0;
+    return (left.inHours / 24).ceil();
+  }
+
+  bool get inTrial => !settings.isPro && trialDaysLeft > 0;
+
+  /// Satın alınmış Pro ya da süren tanıtım denemesi.
+  bool get isProActive => settings.isPro || trialDaysLeft > 0;
 
   List<Map<String, dynamic>> _list(dynamic v) =>
       ((v as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -298,7 +321,7 @@ class AppStore extends ChangeNotifier {
     return jobs.where((j) => j.createdAt.year == now.year && j.createdAt.month == now.month).length;
   }
 
-  bool get canCreateJob => settings.isPro || jobsCreatedThisMonth < freeMonthlyJobLimit;
+  bool get canCreateJob => isProActive || jobsCreatedThisMonth < freeMonthlyJobLimit;
 
   Job createJob({
     required String title,

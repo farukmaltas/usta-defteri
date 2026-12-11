@@ -58,7 +58,17 @@ class DashboardScreen extends StatelessWidget {
             Expanded(child: StatCard(label: l.t('pendingQuotes'), value: '${store.countByStatus(JobStatus.quote)}', icon: Icons.request_quote, color: Colors.orange.shade700,
                 onTap: () => openJobs(JobFilter.quote, l.t('pendingQuotes')))),
           ]),
-          if (!s.isPro)
+          if (store.inTrial)
+            Card(
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: ListTile(
+                leading: const Icon(Icons.celebration_outlined),
+                title: Text(l.t('trialLeft', {'days': '${store.trialDaysLeft}'})),
+                subtitle: Text(l.t('trialBanner')),
+                onTap: () => showProDialog(context),
+              ),
+            )
+          else if (!store.isProActive)
             Card(
               child: ListTile(
                 leading: const Icon(Icons.workspace_premium),

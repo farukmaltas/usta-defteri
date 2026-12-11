@@ -115,6 +115,31 @@ pw.Widget _totalBox(String text) => pw.Align(
       ),
     );
 
+/// IBAN girilmişse ödeme bilgileri kutusu.
+List<pw.Widget> _paymentInfo(AppSettings s, L10n l) {
+  if (s.iban.trim().isEmpty) return const [];
+  return [
+    pw.SizedBox(height: 16),
+    pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.all(10),
+      decoration: pw.BoxDecoration(
+        color: PdfColors.blue50,
+        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(l.t('pdfPaymentInfo'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _accent)),
+          pw.SizedBox(height: 2),
+          pw.Text('IBAN: ${s.iban.trim()}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          if (s.ownerName.trim().isNotEmpty) pw.Text(s.ownerName.trim()),
+        ],
+      ),
+    ),
+  ];
+}
+
 String _safeName(String s) => s.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_');
 
 /// Teklifi PDF olarak oluşturur ve paylaşım menüsünü açar (WhatsApp, e-posta vb.).
@@ -143,6 +168,7 @@ Future<void> shareQuotePdf({required AppStore store, required Job job, required 
         _itemsTable(job, s, l),
         pw.SizedBox(height: 10),
         _totalBox('${l.t('total')}: ${formatMoney(job.total, s)}'),
+        ..._paymentInfo(s, l),
         pw.SizedBox(height: 24),
         pw.Text(l.t('pdfValid', {'days': '${s.quoteValidityDays}'}), style: pw.TextStyle(color: _grey)),
         pw.Text(l.t('pdfThanks'), style: pw.TextStyle(color: _grey)),
@@ -230,6 +256,7 @@ Future<void> shareJobReportPdf({
           ...job.payments.map((p) => pw.Text(
               '${formatDate(p.date, s.languageCode)}   ${m(p.amount)}${p.note.isEmpty ? '' : '   (${p.note})'}')),
         ],
+        ..._paymentInfo(s, l),
         pw.SizedBox(height: 20),
         if (before.isNotEmpty) _photoGrid(l.t('photosBefore'), before),
         if (after.isNotEmpty) _photoGrid(l.t('photosAfter'), after),

@@ -121,12 +121,12 @@ class JobDetailScreen extends StatelessWidget {
               ),
               OutlinedButton.icon(
                 onPressed: () => sharePdfQuote(context, job),
-                icon: Icon(s.isPro ? Icons.picture_as_pdf : Icons.lock_outline),
+                icon: Icon(store.isProActive ? Icons.picture_as_pdf : Icons.lock_outline),
                 label: Text(l.t('pdfQuote')),
               ),
               OutlinedButton.icon(
                 onPressed: () => shareJobReport(context, job),
-                icon: Icon(s.isPro ? Icons.photo_library_outlined : Icons.lock_outline),
+                icon: Icon(store.isProActive ? Icons.photo_library_outlined : Icons.lock_outline),
                 label: Text(l.t('jobReport')),
               ),
               if (job.balance > 0.009 && job.status != JobStatus.quote)

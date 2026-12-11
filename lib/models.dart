@@ -175,6 +175,7 @@ class AppSettings {
   String themeMode; // system | light | dark
   bool notificationsEnabled;
   bool hasLogo;
+  DateTime? trialStart; // tanıtım dönemi ücretsiz Pro başlangıcı
 
   AppSettings({
     this.businessName = '',
@@ -188,6 +189,7 @@ class AppSettings {
     this.themeMode = 'system',
     this.notificationsEnabled = true,
     this.hasLogo = false,
+    this.trialStart,
   });
 
   Map<String, dynamic> toJson() => {
@@ -202,6 +204,7 @@ class AppSettings {
         'themeMode': themeMode,
         'notificationsEnabled': notificationsEnabled,
         'hasLogo': hasLogo,
+        'trialStart': trialStart?.toIso8601String(),
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -216,6 +219,7 @@ class AppSettings {
         themeMode: j['themeMode'] as String? ?? 'system',
         notificationsEnabled: j['notificationsEnabled'] as bool? ?? true,
         hasLogo: j['hasLogo'] as bool? ?? false,
+        trialStart: j['trialStart'] == null ? null : DateTime.tryParse(j['trialStart'] as String),
       );
 }
 

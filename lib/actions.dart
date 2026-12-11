@@ -30,6 +30,13 @@ Future<bool> confirmDialog(BuildContext context, String message) async {
 String _signature(AppSettings s) =>
     [s.businessName, s.ownerName, s.phone].where((e) => e.trim().isNotEmpty).join('\n');
 
+String _ibanLine(AppSettings s, L10n l) => s.iban.trim().isEmpty
+    ? ''
+    : l.t('ibanLine', {
+        'iban': s.iban.trim(),
+        'owner': s.ownerName.trim().isEmpty ? '' : ' (${s.ownerName.trim()})',
+      });
+
 String buildQuoteMessage(Job job, Customer? c, AppSettings s, L10n l) {
   final lines = StringBuffer();
   for (final m in job.materials) {
@@ -46,17 +53,13 @@ String buildQuoteMessage(Job job, Customer? c, AppSettings s, L10n l) {
     'labor': formatMoney(job.laborCost, s),
     'total': formatMoney(job.total, s),
     'days': '${s.quoteValidityDays}',
+    'ibanLine': _ibanLine(s, l),
     'signature': _signature(s),
   }).trim();
 }
 
 String buildReminderMessage(Job job, Customer? c, AppSettings s, L10n l) {
-  final ibanLine = s.iban.trim().isEmpty
-      ? ''
-      : l.t('ibanLine', {
-          'iban': s.iban.trim(),
-          'owner': s.ownerName.trim().isEmpty ? '' : ' (${s.ownerName.trim()})',
-        });
+  final ibanLine = _ibanLine(s, l);
   return l.t('reminderMsg', {
     'customer': c?.name ?? l.t('customerFallback'),
     'title': job.title,
@@ -85,7 +88,7 @@ Future<void> sendReminderWhatsApp(BuildContext context, Job job) async {
 Future<void> sharePdfQuote(BuildContext context, Job job) async {
   final store = context.read<AppStore>();
   final l = context.l;
-  if (!store.settings.isPro) {
+  if (!store.isProActive) {
     await showProDialog(context);
     return;
   }
@@ -99,7 +102,7 @@ Future<void> sharePdfQuote(BuildContext context, Job job) async {
 Future<void> shareJobReport(BuildContext context, Job job) async {
   final store = context.read<AppStore>();
   final l = context.l;
-  if (!store.settings.isPro) {
+  if (!store.isProActive) {
     await showProDialog(context);
     return;
   }
@@ -112,6 +115,7 @@ Future<void> shareJobReport(BuildContext context, Job job) async {
 
 Future<void> showProDialog(BuildContext context, {String? reason}) {
   final l = context.l;
+  final store = context.read<AppStore>();
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -124,6 +128,13 @@ Future<void> showProDialog(BuildContext context, {String? reason}) {
           if (reason != null) ...[Text(reason, style: const TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 12)],
           Text(l.t('proDesc')),
           const SizedBox(height: 12),
+          Text(
+            store.inTrial
+                ? l.t('trialLeft', {'days': '${store.trialDaysLeft}'})
+                : (store.isProActive ? l.t('proActive') : l.t('trialEnded', {'days': '${AppStore.trialDays}'})),
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
           Text(l.t('proComing'), style: Theme.of(ctx).textTheme.bodySmall),
         ],
       ),

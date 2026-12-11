@@ -150,17 +150,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.workspace_premium),
             title: Text(l.t('proTitle')),
-            subtitle: Text(s.isPro ? l.t('proActive') : l.t('proFree')),
+            subtitle: Text(store.inTrial
+                ? l.t('trialLeft', {'days': '${store.trialDaysLeft}'})
+                : (store.isProActive ? l.t('proActive') : l.t('proFree'))),
             onTap: () => showProDialog(context),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(l.t('proTestMode')),
-            value: s.isPro,
-            onChanged: (v) {
-              s.isPro = v;
-              store.saveSettings();
-            },
           ),
           const Divider(height: 32),
           // ---- Logo ----
