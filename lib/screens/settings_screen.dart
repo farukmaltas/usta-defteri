@@ -236,6 +236,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 16),
           Text(l.t('about'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          const CyberCredit(),
         ],
       ),
     );

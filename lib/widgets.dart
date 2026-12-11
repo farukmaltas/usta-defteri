@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n.dart';
 import 'models.dart';
@@ -109,6 +110,37 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             Text(text, textAlign: TextAlign.center),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Küçük geliştirici imzası: "Cyber Yazılım • www.cyberyazilim.tr"
+class CyberCredit extends StatelessWidget {
+  const CyberCredit({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.outline;
+    return Center(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () async {
+          try {
+            await launchUrl(Uri.parse('https://www.cyberyazilim.tr'), mode: LaunchMode.externalApplication);
+          } catch (_) {}
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.code, size: 14, color: color),
+              const SizedBox(width: 6),
+              Text('Cyber Yazılım • www.cyberyazilim.tr', style: TextStyle(fontSize: 11, color: color)),
+            ],
+          ),
         ),
       ),
     );
