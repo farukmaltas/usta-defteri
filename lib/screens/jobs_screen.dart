@@ -1,0 +1,147 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../actions.dart';
+import '../l10n.dart';
+import '../models.dart';
+import '../store.dart';
+import '../utils.dart';
+import '../widgets.dart';
+import 'job_detail_screen.dart';
+import 'job_edit_screen.dart';
+
+enum _Filter { all, quote, inProgress, done, unpaid }
+
+Future<void> openNewJob(BuildContext context, {String? customerId}) async {
+  final store = context.read<AppStore>();
+  if (!store.canCreateJob) {
+    await showProDialog(context,
+        reason: context.l.t('limitReached', {'limit': '${AppStore.freeMonthlyJobLimit}'}));
+    return;
+  }
+  await Navigator.push(context, MaterialPageRoute(builder: (_) => JobEditScreen(initialCustomerId: customerId)));
+}
+
+class JobsScreen extends StatefulWidget {
+  const JobsScreen({super.key});
+
+  @override
+  State<JobsScreen> createState() => _JobsScreenState();
+}
+
+class _JobsScreenState extends State<JobsScreen> {
+  _Filter _filter = _Filter.all;
+  String _query = '';
+
+  bool _match(Job j, AppStore store) {
+    final ok = switch (_filter) {
+      _Filter.all => true,
+      _Filter.quote => j.status == JobStatus.quote,
+      _Filter.inProgress => j.status == JobStatus.inProgress,
+      _Filter.done => j.status == JobStatus.done,
+      _Filter.unpaid => j.hasDebt,
+    };
+    if (!ok) return false;
+    if (_query.isEmpty) return true;
+    final q = _query.toLowerCase();
+    final c = store.customerById(j.customerId);
+    return j.title.toLowerCase().contains(q) ||
+        (c?.name.toLowerCase().contains(q) ?? false) ||
+        j.address.toLowerCase().contains(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final l = context.l;
+    final list = store.jobs.where((j) => _match(j, store)).toList();
+    final labels = {
+      _Filter.all: l.t('filterAll'),
+      _Filter.quote: l.t('statusQuote'),
+      _Filter.inProgress: l.t('statusInProgress'),
+      _Filter.done: l.t('statusDone'),
+      _Filter.unpaid: l.t('filterUnpaid'),
+    };
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l.t('navJobs'))),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => openNewJob(context),
+        icon: const Icon(Icons.add),
+        label: Text(l.t('newJob')),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              decoration: InputDecoration(hintText: l.t('search'), prefixIcon: const Icon(Icons.search), isDense: true),
+              onChanged: (v) => setState(() => _query = v.trim()),
+            ),
+          ),
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: _Filter.values
+                  .map((f) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: ChoiceChip(
+                          label: Text(labels[f]!),
+                          selected: _filter == f,
+                          onSelected: (_) => setState(() => _filter = f),
+                        ),
+                      ))
+                  .toList(),
+            ),
+          ),
+          Expanded(
+            child: list.isEmpty
+                ? EmptyState(l.t('noJobs'), icon: Icons.handyman_outlined)
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 88),
+                    itemCount: list.length,
+                    itemBuilder: (ctx, i) => JobTile(job: list[i]),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class JobTile extends StatelessWidget {
+  final Job job;
+  const JobTile({super.key, required this.job});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.read<AppStore>();
+    final s = store.settings;
+    final l = context.l;
+    final c = store.customerById(job.customerId);
+    final date = job.scheduledDate ?? job.createdAt;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: ListTile(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: job.id))),
+        title: Text(job.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('${c?.name ?? l.t('noCustomer')} • ${formatDate(date, s.languageCode)}',
+            maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(formatMoney(job.total, s), style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            job.hasDebt
+                ? Text('${l.t('balance')}: ${formatMoney(job.balance, s)}',
+                    style: TextStyle(color: Colors.red.shade700, fontSize: 12))
+                : StatusChip(job.status),
+          ],
+        ),
+      ),
+    );
+  }
+}

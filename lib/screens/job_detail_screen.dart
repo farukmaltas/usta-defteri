@@ -1,0 +1,341 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+
+import '../actions.dart';
+import '../l10n.dart';
+import '../models.dart';
+import '../store.dart';
+import '../utils.dart';
+import '../widgets.dart';
+import 'job_edit_screen.dart';
+
+class JobDetailScreen extends StatelessWidget {
+  final String jobId;
+  const JobDetailScreen({super.key, required this.jobId});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final job = store.jobById(jobId);
+    final l = context.l;
+    if (job == null) return Scaffold(appBar: AppBar());
+    final s = store.settings;
+    final c = store.customerById(job.customerId);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.t('jobNo', {'no': '${job.no}'})),
+        actions: [
+          IconButton(
+            tooltip: l.t('edit'),
+            icon: const Icon(Icons.edit),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobEditScreen(jobId: job.id))),
+          ),
+          IconButton(
+            tooltip: l.t('delete'),
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () async {
+              if (await confirmDialog(context, l.t('confirmDeleteJob'))) {
+                await store.deleteJob(job);
+                if (context.mounted) Navigator.pop(context);
+              }
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Text(job.title, style: theme.textTheme.headlineSmall),
+          if (job.description.isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text(job.description)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: JobStatus.values
+                .map((st) => ChoiceChip(
+                      label: Text(statusLabel(l, st)),
+                      selected: job.status == st,
+                      onSelected: (_) => store.setStatus(job, st),
+                    ))
+                .toList(),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.person),
+                  title: Text(c?.name ?? l.t('noCustomer')),
+                  subtitle: c == null || c.phone.isEmpty ? null : Text(c.phone),
+                  trailing: c == null || c.phone.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: l.t('phone'),
+                          icon: const Icon(Icons.call),
+                          onPressed: () => callCustomer(context, c.phone),
+                        ),
+                ),
+                if (job.address.isNotEmpty) ListTile(leading: const Icon(Icons.place), title: Text(job.address)),
+                ListTile(
+                  leading: const Icon(Icons.event),
+                  title: Text(formatDate(job.scheduledDate ?? job.createdAt, s.languageCode)),
+                ),
+              ],
+            ),
+          ),
+          // ---- Tutarlar ----
+          SectionTitle(l.t('total')),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  ...job.materials.map((m) => _row('${m.name}  (${formatQty(m.qty)} x ${formatMoney(m.unitPrice, s)})', formatMoney(m.total, s))),
+                  if (job.materials.isNotEmpty) const Divider(),
+                  _row(l.t('materialsTotal'), formatMoney(job.materialsTotal, s)),
+                  _row(l.t('labor'), formatMoney(job.laborCost, s)),
+                  const Divider(),
+                  _row(l.t('total'), formatMoney(job.total, s), bold: true),
+                  _row(l.t('paid'), formatMoney(job.paid, s), color: Colors.green.shade700),
+                  _row(l.t('balance'), formatMoney(job.balance, s),
+                      bold: true, color: job.balance > 0.009 ? Colors.red.shade700 : Colors.green.shade700),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+                onPressed: () => sendQuoteWhatsApp(context, job),
+                icon: const Icon(Icons.chat),
+                label: Text(l.t('sendQuoteWa')),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => sharePdfQuote(context, job),
+                icon: Icon(s.isPro ? Icons.picture_as_pdf : Icons.lock_outline),
+                label: Text(l.t('pdfQuote')),
+              ),
+              if (job.balance > 0.009 && job.status != JobStatus.quote)
+                OutlinedButton.icon(
+                  onPressed: () => sendReminderWhatsApp(context, job),
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: Text(l.t('sendReminder')),
+                ),
+            ],
+          ),
+          // ---- Ödemeler ----
+          SectionTitle(
+            l.t('payments'),
+            trailing: TextButton.icon(
+              onPressed: () => _addPayment(context, job),
+              icon: const Icon(Icons.add),
+              label: Text(l.t('addPayment')),
+            ),
+          ),
+          if (job.payments.isEmpty)
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(l.t('noPayments')))
+          else
+            ...job.payments.map((p) => Card(
+                  child: ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.payments_outlined),
+                    title: Text(formatMoney(p.amount, s)),
+                    subtitle: Text([formatDate(p.date, s.languageCode), if (p.note.isNotEmpty) p.note].join(' • ')),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () async {
+                        if (await confirmDialog(context, l.t('confirmDeletePayment'))) store.removePayment(job, p);
+                      },
+                    ),
+                  ),
+                )),
+          // ---- Fotoğraflar ----
+          SectionTitle(l.t('photos')),
+          _PhotoSection(job: job, after: false, title: l.t('photosBefore')),
+          const SizedBox(height: 8),
+          _PhotoSection(job: job, after: true, title: l.t('photosAfter')),
+          const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(String label, String value, {bool bold = false, Color? color}) {
+    final style = TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.normal, color: color);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _addPayment(BuildContext context, Job job) async {
+    final store = context.read<AppStore>();
+    final result = await showDialog<(double, String)>(
+      context: context,
+      builder: (_) => _PaymentDialog(initial: job.balance > 0 ? job.balance : 0),
+    );
+    if (result == null) return;
+    store.addPayment(job, result.$1, note: result.$2);
+  }
+}
+
+class _PaymentDialog extends StatefulWidget {
+  final double initial;
+  const _PaymentDialog({required this.initial});
+
+  @override
+  State<_PaymentDialog> createState() => _PaymentDialogState();
+}
+
+class _PaymentDialogState extends State<_PaymentDialog> {
+  final _form = GlobalKey<FormState>();
+  late final TextEditingController _amount;
+  final TextEditingController _note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _amount = TextEditingController(text: widget.initial > 0 ? formatQty(widget.initial) : '');
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final symbol = context.read<AppStore>().settings.currencySymbol;
+    return AlertDialog(
+      title: Text(l.t('addPayment')),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _amount,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l.t('amount'), suffixText: symbol),
+              validator: (v) {
+                final a = parseAmount(v ?? '');
+                return (a == null || a <= 0) ? l.t('invalidNumber') : null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(controller: _note, decoration: InputDecoration(labelText: l.t('note'))),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.t('cancel'))),
+        FilledButton(
+          onPressed: () {
+            if (!_form.currentState!.validate()) return;
+            Navigator.pop(context, (parseAmount(_amount.text)!, _note.text.trim()));
+          },
+          child: Text(l.t('save')),
+        ),
+      ],
+    );
+  }
+}
+
+class _PhotoSection extends StatelessWidget {
+  final Job job;
+  final bool after;
+  final String title;
+  const _PhotoSection({required this.job, required this.after, required this.title});
+
+  Future<void> _add(BuildContext context) async {
+    final l = context.l;
+    final store = context.read<AppStore>();
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(children: [
+          ListTile(leading: const Icon(Icons.photo_camera), title: Text(l.t('camera')), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+          ListTile(leading: const Icon(Icons.photo_library), title: Text(l.t('gallery')), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+        ]),
+      ),
+    );
+    if (source == null) return;
+    final x = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 80);
+    if (x == null) return;
+    await store.addPhoto(job, x.path, after: after);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.read<AppStore>();
+    final l = context.l;
+    final photos = after ? job.afterPhotos : job.beforePhotos;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.only(left: 4, bottom: 6), child: Text(title, style: Theme.of(context).textTheme.labelLarge)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ...photos.map((name) => GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        backgroundColor: Colors.black,
+                        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                        body: Center(child: InteractiveViewer(child: Image.file(store.photoFile(name)))),
+                      ),
+                    ),
+                  ),
+                  onLongPress: () async {
+                    if (await confirmDialog(context, l.t('deletePhoto'))) await store.removePhoto(job, name);
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.file(
+                      store.photoFile(name),
+                      width: 92,
+                      height: 92,
+                      fit: BoxFit.cover,
+                      cacheWidth: 240,
+                      errorBuilder: (_, __, ___) => const SizedBox(width: 92, height: 92, child: Icon(Icons.broken_image)),
+                    ),
+                  ),
+                )),
+            InkWell(
+              onTap: () => _add(context),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                width: 92,
+                height: 92,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Theme.of(context).colorScheme.outline),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.add_a_photo_outlined),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import 'l10n.dart';
+import 'models.dart';
+
+String statusLabel(L10n l, JobStatus s) => switch (s) {
+      JobStatus.quote => l.t('statusQuote'),
+      JobStatus.inProgress => l.t('statusInProgress'),
+      JobStatus.done => l.t('statusDone'),
+    };
+
+Color statusColor(JobStatus s) => switch (s) {
+      JobStatus.quote => Colors.orange.shade700,
+      JobStatus.inProgress => Colors.blue.shade700,
+      JobStatus.done => Colors.green.shade700,
+    };
+
+class StatusChip extends StatelessWidget {
+  final JobStatus status;
+  const StatusChip(this.status, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: c),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(statusLabel(context.l, status), style: TextStyle(color: c, fontSize: 12)),
+    );
+  }
+}
+
+class StatCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color? color;
+  const StatCard({super.key, required this.label, required this.value, required this.icon, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color ?? theme.colorScheme.primary),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            ),
+            Text(label, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SectionTitle extends StatelessWidget {
+  final String text;
+  final Widget? trailing;
+  const SectionTitle(this.text, {super.key, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  const EmptyState(this.text, {super.key, this.icon = Icons.inbox_outlined});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 56, color: Theme.of(context).colorScheme.outline),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
