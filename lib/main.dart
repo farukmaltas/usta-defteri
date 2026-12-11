@@ -21,14 +21,17 @@ class UstaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lang = context.select<AppStore, String>((s) => s.settings.languageCode);
+    final mode = context.select<AppStore, String>((s) => s.settings.themeMode);
     return MaterialApp(
       title: L10n(lang).t('appName'),
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: const Color(0xFF1565C0),
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      ),
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
+      themeMode: switch (mode) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      },
       locale: Locale(lang),
       supportedLocales: L10n.supported.map((c) => Locale(c)).toList(),
       localizationsDelegates: const [
@@ -39,4 +42,10 @@ class UstaApp extends StatelessWidget {
       home: const HomeShell(),
     );
   }
+
+  ThemeData _theme(Brightness b) => ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0), brightness: b),
+        useMaterial3: true,
+        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+      );
 }

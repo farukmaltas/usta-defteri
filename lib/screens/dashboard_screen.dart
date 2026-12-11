@@ -8,6 +8,8 @@ import '../store.dart';
 import '../utils.dart';
 import '../widgets.dart';
 import 'job_detail_screen.dart';
+import 'jobs_screen.dart';
+import 'payments_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -17,6 +19,8 @@ class DashboardScreen extends StatelessWidget {
     final store = context.watch<AppStore>();
     final s = store.settings;
     final l = context.l;
+    void openJobs(JobFilter f, String title) => Navigator.push(
+        context, MaterialPageRoute(builder: (_) => JobsScreen(initialFilter: f, title: title)));
     final debtors = store.jobs.where((j) => j.hasDebt).toList()
       ..sort((a, b) => b.balance.compareTo(a.balance));
 
@@ -26,12 +30,16 @@ class DashboardScreen extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         children: [
           Row(children: [
-            Expanded(child: StatCard(label: l.t('monthIncome'), value: formatMoney(store.incomeThisMonth, s), icon: Icons.payments, color: Colors.green.shade700)),
-            Expanded(child: StatCard(label: l.t('receivable'), value: formatMoney(store.totalReceivable, s), icon: Icons.account_balance_wallet, color: Colors.red.shade700)),
+            Expanded(child: StatCard(label: l.t('monthIncome'), value: formatMoney(store.incomeThisMonth, s), icon: Icons.payments, color: Colors.green.shade700,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MonthPaymentsScreen())))),
+            Expanded(child: StatCard(label: l.t('receivable'), value: formatMoney(store.totalReceivable, s), icon: Icons.account_balance_wallet, color: Colors.red.shade700,
+                onTap: () => openJobs(JobFilter.unpaid, l.t('receivable')))),
           ]),
           Row(children: [
-            Expanded(child: StatCard(label: l.t('activeJobs'), value: '${store.countByStatus(JobStatus.inProgress)}', icon: Icons.build)),
-            Expanded(child: StatCard(label: l.t('pendingQuotes'), value: '${store.countByStatus(JobStatus.quote)}', icon: Icons.request_quote, color: Colors.orange.shade700)),
+            Expanded(child: StatCard(label: l.t('activeJobs'), value: '${store.countByStatus(JobStatus.inProgress)}', icon: Icons.build,
+                onTap: () => openJobs(JobFilter.inProgress, l.t('activeJobs')))),
+            Expanded(child: StatCard(label: l.t('pendingQuotes'), value: '${store.countByStatus(JobStatus.quote)}', icon: Icons.request_quote, color: Colors.orange.shade700,
+                onTap: () => openJobs(JobFilter.quote, l.t('pendingQuotes')))),
           ]),
           if (!s.isPro)
             Card(

@@ -10,7 +10,7 @@ import '../widgets.dart';
 import 'job_detail_screen.dart';
 import 'job_edit_screen.dart';
 
-enum _Filter { all, quote, inProgress, done, unpaid }
+enum JobFilter { all, quote, inProgress, done, unpaid }
 
 Future<void> openNewJob(BuildContext context, {String? customerId}) async {
   final store = context.read<AppStore>();
@@ -23,23 +23,25 @@ Future<void> openNewJob(BuildContext context, {String? customerId}) async {
 }
 
 class JobsScreen extends StatefulWidget {
-  const JobsScreen({super.key});
+  final JobFilter initialFilter;
+  final String? title;
+  const JobsScreen({super.key, this.initialFilter = JobFilter.all, this.title});
 
   @override
   State<JobsScreen> createState() => _JobsScreenState();
 }
 
 class _JobsScreenState extends State<JobsScreen> {
-  _Filter _filter = _Filter.all;
+  late JobFilter _filter = widget.initialFilter;
   String _query = '';
 
   bool _match(Job j, AppStore store) {
     final ok = switch (_filter) {
-      _Filter.all => true,
-      _Filter.quote => j.status == JobStatus.quote,
-      _Filter.inProgress => j.status == JobStatus.inProgress,
-      _Filter.done => j.status == JobStatus.done,
-      _Filter.unpaid => j.hasDebt,
+      JobFilter.all => true,
+      JobFilter.quote => j.status == JobStatus.quote,
+      JobFilter.inProgress => j.status == JobStatus.inProgress,
+      JobFilter.done => j.status == JobStatus.done,
+      JobFilter.unpaid => j.hasDebt,
     };
     if (!ok) return false;
     if (_query.isEmpty) return true;
@@ -56,15 +58,15 @@ class _JobsScreenState extends State<JobsScreen> {
     final l = context.l;
     final list = store.jobs.where((j) => _match(j, store)).toList();
     final labels = {
-      _Filter.all: l.t('filterAll'),
-      _Filter.quote: l.t('statusQuote'),
-      _Filter.inProgress: l.t('statusInProgress'),
-      _Filter.done: l.t('statusDone'),
-      _Filter.unpaid: l.t('filterUnpaid'),
+      JobFilter.all: l.t('filterAll'),
+      JobFilter.quote: l.t('statusQuote'),
+      JobFilter.inProgress: l.t('statusInProgress'),
+      JobFilter.done: l.t('statusDone'),
+      JobFilter.unpaid: l.t('filterUnpaid'),
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.t('navJobs'))),
+      appBar: AppBar(title: Text(widget.title ?? l.t('navJobs'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openNewJob(context),
         icon: const Icon(Icons.add),
@@ -84,7 +86,7 @@ class _JobsScreenState extends State<JobsScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: _Filter.values
+              children: JobFilter.values
                   .map((f) => Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: ChoiceChip(

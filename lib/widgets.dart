@@ -38,18 +38,26 @@ class StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color? color;
-  const StatCard({super.key, required this.label, required this.value, required this.icon, this.color});
+  final VoidCallback? onTap;
+  const StatCard({super.key, required this.label, required this.value, required this.icon, this.color, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: color ?? theme.colorScheme.primary),
+            Row(children: [
+              Icon(icon, color: color ?? theme.colorScheme.primary),
+              const Spacer(),
+              if (onTap != null) Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.outline),
+            ]),
             const SizedBox(height: 8),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -58,6 +66,7 @@ class StatCard extends StatelessWidget {
             ),
             Text(label, style: theme.textTheme.bodySmall),
           ],
+        ),
         ),
       ),
     );

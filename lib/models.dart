@@ -172,6 +172,7 @@ class AppSettings {
   String languageCode;
   int quoteValidityDays;
   bool isPro;
+  String themeMode; // system | light | dark
 
   AppSettings({
     this.businessName = '',
@@ -182,6 +183,7 @@ class AppSettings {
     this.languageCode = 'tr',
     this.quoteValidityDays = 15,
     this.isPro = false,
+    this.themeMode = 'system',
   });
 
   Map<String, dynamic> toJson() => {
@@ -193,6 +195,7 @@ class AppSettings {
         'languageCode': languageCode,
         'quoteValidityDays': quoteValidityDays,
         'isPro': isPro,
+        'themeMode': themeMode,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -204,5 +207,6 @@ class AppSettings {
         languageCode: j['languageCode'] as String? ?? 'tr',
         quoteValidityDays: (j['quoteValidityDays'] as num?)?.toInt() ?? 15,
         isPro: j['isPro'] as bool? ?? false,
+        themeMode: j['themeMode'] as String? ?? 'system',
       );
 }

@@ -21,6 +21,11 @@ class L10n {
   static const Map<String, Map<String, String>> _strings = {
     'tr': {
       'appName': 'Usta Defteri',
+      'theme': 'Tema',
+      'themeSystem': 'Telefona göre',
+      'themeLight': 'Açık',
+      'themeDark': 'Koyu',
+      'noPaymentsMonth': 'Bu ay henüz tahsilat yok.',
       'navDashboard': 'Özet',
       'navJobs': 'İşler',
       'navCustomers': 'Müşteriler',
@@ -134,6 +139,11 @@ class L10n {
     },
     'en': {
       'appName': 'Job Ledger',
+      'theme': 'Theme',
+      'themeSystem': 'System',
+      'themeLight': 'Light',
+      'themeDark': 'Dark',
+      'noPaymentsMonth': 'No payments collected this month yet.',
       'navDashboard': 'Overview',
       'navJobs': 'Jobs',
       'navCustomers': 'Customers',

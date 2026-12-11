@@ -215,6 +215,18 @@ class AppStore extends ChangeNotifier {
     return sum;
   }
 
+  /// Bu ay alınan ödemeler (iş ile birlikte), yeniden eskiye.
+  List<(Job, Payment)> paymentsThisMonth() {
+    final now = DateTime.now();
+    final list = <(Job, Payment)>[
+      for (final j in jobs)
+        for (final p in j.payments)
+          if (p.date.year == now.year && p.date.month == now.month) (j, p),
+    ];
+    list.sort((a, b) => b.$2.date.compareTo(a.$2.date));
+    return list;
+  }
+
   int countByStatus(JobStatus s) => jobs.where((j) => j.status == s).length;
 
   // ---------- Ayarlar ----------

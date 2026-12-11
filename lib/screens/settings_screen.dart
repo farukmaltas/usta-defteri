@@ -113,6 +113,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.dark_mode_outlined),
+            title: Text(l.t('theme')),
+            trailing: DropdownButton<String>(
+              value: s.themeMode,
+              items: [
+                DropdownMenuItem(value: 'system', child: Text(l.t('themeSystem'))),
+                DropdownMenuItem(value: 'light', child: Text(l.t('themeLight'))),
+                DropdownMenuItem(value: 'dark', child: Text(l.t('themeDark'))),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                s.themeMode = v;
+                store.saveSettings();
+              },
+            ),
+          ),
           const Divider(height: 32),
           ListTile(
             contentPadding: EdgeInsets.zero,
