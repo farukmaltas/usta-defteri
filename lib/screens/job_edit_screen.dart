@@ -149,6 +149,17 @@ class _JobEditScreenState extends State<JobEditScreen> {
         title: Text(_existing == null ? l.t('newJob') : l.t('editJob')),
         actions: [TextButton(onPressed: _save, child: Text(l.t('save')))],
       ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            onPressed: _save,
+            icon: const Icon(Icons.save),
+            label: Text(l.t('save')),
+          ),
+        ),
+      ),
       body: Form(
         key: _form,
         child: ListView(
@@ -271,8 +282,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: _save, child: Text(l.t('save'))),
+            const SizedBox(height: 24),
           ],
         ),
       ),

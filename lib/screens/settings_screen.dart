@@ -72,6 +72,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: Text(l.t('navSettings')),
         actions: [TextButton(onPressed: _save, child: Text(l.t('save')))],
       ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            onPressed: _save,
+            icon: const Icon(Icons.save),
+            label: Text(l.t('save')),
+          ),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -99,8 +110,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _save, child: Text(l.t('save'))),
           const Divider(height: 32),
           ListTile(
             contentPadding: EdgeInsets.zero,
