@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'l10n.dart';
+import 'notifications.dart';
 import 'screens/home_shell.dart';
 import 'store.dart';
 
@@ -12,6 +13,9 @@ Future<void> main() async {
   await initializeDateFormatting();
   final store = AppStore();
   await store.load();
+  await Reminders.init();
+  store.addListener(() => Reminders.scheduleSoon(store));
+  Reminders.scheduleSoon(store);
   runApp(ChangeNotifierProvider<AppStore>.value(value: store, child: const UstaApp()));
 }
 

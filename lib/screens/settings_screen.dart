@@ -1,10 +1,15 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../actions.dart';
 import '../l10n.dart';
 import '../store.dart';
+import '../notifications.dart';
 import '../widgets.dart';
+import 'catalog_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -147,6 +152,87 @@ class _SettingsScreenState extends State<SettingsScreen> {
               s.isPro = v;
               store.saveSettings();
             },
+          ),
+          const Divider(height: 32),
+          // ---- Logo ----
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: s.hasLogo
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.file(store.logoFile, width: 40, height: 40, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
+                  )
+                : const Icon(Icons.image_outlined),
+            title: Text(l.t('logo')),
+            subtitle: Text(l.t('logoHint')),
+            trailing: s.hasLogo
+                ? IconButton(tooltip: l.t('logoRemove'), icon: const Icon(Icons.close), onPressed: store.removeLogo)
+                : null,
+            onTap: () async {
+              final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800);
+              if (x != null) await store.setLogo(x.path);
+            },
+          ),
+          // ---- Bildirimler ----
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.notifications_outlined),
+            title: Text(l.t('notifications')),
+            subtitle: Text(l.t('notificationsHint')),
+            value: s.notificationsEnabled,
+            onChanged: (v) async {
+              s.notificationsEnabled = v;
+              store.saveSettings();
+              if (v) await Reminders.requestPermission();
+            },
+          ),
+          // ---- Katalog ----
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.inventory_2_outlined),
+            title: Text(l.t('catalog')),
+            trailing: Text('${store.catalog.length}'),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogScreen())),
+          ),
+          const Divider(height: 32),
+          // ---- Yedekleme ----
+          SectionTitle(l.t('backup')),
+          Text(l.t('backupHint'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: () async {
+                  try {
+                    final f = await store.createBackup();
+                    await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: f.uri.pathSegments.last));
+                  } catch (e) {
+                    if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                  }
+                },
+                icon: const Icon(Icons.backup_outlined),
+                label: Text(l.t('backupCreate')),
+              ),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    final r = await FilePicker.platform.pickFiles(type: FileType.any);
+                    final path = r?.files.single.path;
+                    if (path == null || !context.mounted) return;
+                    if (!await confirmDialog(context, l.t('backupRestoreConfirm'))) return;
+                    await store.restoreBackup(path);
+                    if (context.mounted) showSnack(context, l.t('backupRestored'));
+                  } catch (e) {
+                    if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                  }
+                },
+                icon: const Icon(Icons.restore),
+                label: Text(l.t('backupRestore')),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Text(l.t('about'), style: Theme.of(context).textTheme.bodySmall),

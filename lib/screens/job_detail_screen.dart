@@ -8,6 +8,7 @@ import '../models.dart';
 import '../store.dart';
 import '../utils.dart';
 import '../widgets.dart';
+import 'expenses_screen.dart';
 import 'job_edit_screen.dart';
 
 class JobDetailScreen extends StatelessWidget {
@@ -81,7 +82,8 @@ class JobDetailScreen extends StatelessWidget {
                 if (job.address.isNotEmpty) ListTile(leading: const Icon(Icons.place), title: Text(job.address)),
                 ListTile(
                   leading: const Icon(Icons.event),
-                  title: Text(formatDate(job.scheduledDate ?? job.createdAt, s.languageCode)),
+                  title: Text(formatDate(job.scheduledDate ?? job.createdAt, s.languageCode) +
+                      (job.scheduledDate != null && hasTime(job.scheduledDate!) ? '  ${formatTime(job.scheduledDate!)}' : '')),
                 ),
               ],
             ),
@@ -122,6 +124,11 @@ class JobDetailScreen extends StatelessWidget {
                 icon: Icon(s.isPro ? Icons.picture_as_pdf : Icons.lock_outline),
                 label: Text(l.t('pdfQuote')),
               ),
+              OutlinedButton.icon(
+                onPressed: () => shareJobReport(context, job),
+                icon: Icon(s.isPro ? Icons.photo_library_outlined : Icons.lock_outline),
+                label: Text(l.t('jobReport')),
+              ),
               if (job.balance > 0.009 && job.status != JobStatus.quote)
                 OutlinedButton.icon(
                   onPressed: () => sendReminderWhatsApp(context, job),
@@ -156,6 +163,29 @@ class JobDetailScreen extends StatelessWidget {
                     ),
                   ),
                 )),
+          // ---- Masraflar ----
+          SectionTitle(
+            l.t('jobCosts'),
+            trailing: TextButton.icon(
+              onPressed: () => showExpenseDialog(context, jobId: job.id),
+              icon: const Icon(Icons.add),
+              label: Text(l.t('addExpense')),
+            ),
+          ),
+          ...store.expensesForJob(job.id).map((e) => Card(child: ExpenseTile(expense: e, showJob: false))),
+          if (store.expensesForJob(job.id).isNotEmpty)
+            Card(
+              child: ListTile(
+                title: Text(l.t('jobProfit')),
+                trailing: Text(
+                  formatMoney(job.total - store.jobCost(job), s),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: job.total - store.jobCost(job) >= 0 ? Colors.green.shade600 : Colors.red.shade400,
+                  ),
+                ),
+              ),
+            ),
           // ---- Fotoğraflar ----
           SectionTitle(l.t('photos')),
           _PhotoSection(job: job, after: false, title: l.t('photosBefore')),

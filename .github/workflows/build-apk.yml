@@ -21,18 +21,12 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Android proje dosyalarını oluştur (ilk kurulum)
+      - name: Android proje dosyalarını oluştur
         run: |
           if [ ! -d android ]; then
             flutter create --org com.cyberyazilim --project-name usta_defteri --platforms android .
-            sed -i 's/android:label="usta_defteri"/android:label="Usta Defteri"/' android/app/src/main/AndroidManifest.xml
           fi
-          # Android lint, eklenti kodunda çöküyor; release derlemede kapat
-          if [ -f android/app/build.gradle.kts ]; then
-            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
-          else
-            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
-          fi
+          python3 tool/patch_android.py
 
       - name: Paketleri indir
         run: flutter pub get

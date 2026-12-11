@@ -19,6 +19,14 @@ String formatQty(double q) {
 
 String formatDate(DateTime d, String lang) => DateFormat('d MMM y', lang).format(d);
 
+String formatTime(DateTime d) => DateFormat('HH:mm').format(d);
+
+/// İşin bir saati var mı (00:00 saatsiz kabul edilir).
+bool hasTime(DateTime d) => d.hour != 0 || d.minute != 0;
+
+/// Ayın başı ve bir sonraki ayın başı.
+(DateTime, DateTime) monthRange(DateTime d) => (DateTime(d.year, d.month), DateTime(d.year, d.month + 1));
+
 /// "1.250,50", "1250.50", "1250" gibi girişleri sayıya çevirir.
 double? parseAmount(String raw) {
   var s = raw.trim().replaceAll(' ', '').replaceAll('₺', '');

@@ -173,6 +173,8 @@ class AppSettings {
   int quoteValidityDays;
   bool isPro;
   String themeMode; // system | light | dark
+  bool notificationsEnabled;
+  bool hasLogo;
 
   AppSettings({
     this.businessName = '',
@@ -184,6 +186,8 @@ class AppSettings {
     this.quoteValidityDays = 15,
     this.isPro = false,
     this.themeMode = 'system',
+    this.notificationsEnabled = true,
+    this.hasLogo = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -196,6 +200,8 @@ class AppSettings {
         'quoteValidityDays': quoteValidityDays,
         'isPro': isPro,
         'themeMode': themeMode,
+        'notificationsEnabled': notificationsEnabled,
+        'hasLogo': hasLogo,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -208,5 +214,62 @@ class AppSettings {
         quoteValidityDays: (j['quoteValidityDays'] as num?)?.toInt() ?? 15,
         isPro: j['isPro'] as bool? ?? false,
         themeMode: j['themeMode'] as String? ?? 'system',
+        notificationsEnabled: j['notificationsEnabled'] as bool? ?? true,
+        hasLogo: j['hasLogo'] as bool? ?? false,
+      );
+}
+
+/// Sık kullanılan malzeme ve son fiyatı.
+class CatalogItem {
+  final String id;
+  String name;
+  double unitPrice;
+
+  CatalogItem({required this.id, required this.name, this.unitPrice = 0});
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'unitPrice': unitPrice};
+
+  factory CatalogItem.fromJson(Map<String, dynamic> j) => CatalogItem(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? '',
+        unitPrice: _toDouble(j['unitPrice']),
+      );
+}
+
+const expenseCategories = ['fuel', 'materials', 'tools', 'food', 'other'];
+
+class Expense {
+  final String id;
+  DateTime date;
+  String category;
+  double amount;
+  String note;
+  String? jobId;
+
+  Expense({
+    required this.id,
+    required this.date,
+    required this.amount,
+    this.category = 'other',
+    this.note = '',
+    this.jobId,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'date': date.toIso8601String(),
+        'category': category,
+        'amount': amount,
+        'note': note,
+        'jobId': jobId,
+      };
+
+  factory Expense.fromJson(Map<String, dynamic> j) => Expense(
+        id: j['id'] as String,
+        date: DateTime.tryParse(j['date'] as String? ?? '') ?? DateTime.now(),
+        category: j['category'] as String? ?? 'other',
+        amount: _toDouble(j['amount']),
+        note: j['note'] as String? ?? '',
+        jobId: j['jobId'] as String?,
       );
 }

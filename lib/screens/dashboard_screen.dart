@@ -10,6 +10,8 @@ import '../widgets.dart';
 import 'job_detail_screen.dart';
 import 'jobs_screen.dart';
 import 'payments_screen.dart';
+import 'expenses_screen.dart';
+import 'reports_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -25,7 +27,16 @@ class DashboardScreen extends StatelessWidget {
       ..sort((a, b) => b.balance.compareTo(a.balance));
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.businessName.isEmpty ? l.t('appName') : s.businessName)),
+      appBar: AppBar(
+        title: Text(s.businessName.isEmpty ? l.t('appName') : s.businessName),
+        actions: [
+          IconButton(
+            tooltip: l.t('reports'),
+            icon: const Icon(Icons.bar_chart),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
@@ -34,6 +45,12 @@ class DashboardScreen extends StatelessWidget {
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MonthPaymentsScreen())))),
             Expanded(child: StatCard(label: l.t('receivable'), value: formatMoney(store.totalReceivable, s), icon: Icons.account_balance_wallet, color: Colors.red.shade700,
                 onTap: () => openJobs(JobFilter.unpaid, l.t('receivable')))),
+          ]),
+          Row(children: [
+            Expanded(child: StatCard(label: l.t('expenseMonth'), value: formatMoney(store.expenseThisMonth, s), icon: Icons.receipt_long, color: Colors.deepOrange.shade400,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())))),
+            Expanded(child: StatCard(label: l.t('netMonth'), value: formatMoney(store.incomeThisMonth - store.expenseThisMonth, s), icon: Icons.account_balance, color: Colors.teal.shade400,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())))),
           ]),
           Row(children: [
             Expanded(child: StatCard(label: l.t('activeJobs'), value: '${store.countByStatus(JobStatus.inProgress)}', icon: Icons.build,

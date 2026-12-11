@@ -6,6 +6,7 @@ import 'models.dart';
 import 'pdf_quote.dart';
 import 'store.dart';
 import 'utils.dart';
+import 'widgets.dart';
 
 void showSnack(BuildContext context, String msg) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
@@ -89,7 +90,21 @@ Future<void> sharePdfQuote(BuildContext context, Job job) async {
     return;
   }
   try {
-    await shareQuotePdf(job: job, customer: store.customerById(job.customerId), s: store.settings, l: l);
+    await shareQuotePdf(store: store, job: job, l: l);
+  } catch (e) {
+    if (context.mounted) showSnack(context, '${l.t('pdfFailed')} ($e)');
+  }
+}
+
+Future<void> shareJobReport(BuildContext context, Job job) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  if (!store.settings.isPro) {
+    await showProDialog(context);
+    return;
+  }
+  try {
+    await shareJobReportPdf(store: store, job: job, l: l, statusText: statusLabel(l, job.status));
   } catch (e) {
     if (context.mounted) showSnack(context, '${l.t('pdfFailed')} ($e)');
   }

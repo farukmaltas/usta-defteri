@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../actions.dart';
+import '../l10n.dart';
+import '../models.dart';
+import '../store.dart';
+import '../utils.dart';
+import '../widgets.dart';
+
+class CatalogScreen extends StatefulWidget {
+  const CatalogScreen({super.key});
+
+  @override
+  State<CatalogScreen> createState() => _CatalogScreenState();
+}
+
+class _CatalogScreenState extends State<CatalogScreen> {
+  String _query = '';
+
+  Future<void> _edit([CatalogItem? item]) async {
+    final store = context.read<AppStore>();
+    final l = context.l;
+    final name = TextEditingController(text: item?.name ?? '');
+    final price = TextEditingController(text: item == null || item.unitPrice == 0 ? '' : formatQty(item.unitPrice));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(item == null ? l.t('add') : l.t('edit')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: l.t('materialName')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: price,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l.t('unitPrice'), suffixText: store.settings.currencySymbol),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.t('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.t('save'))),
+        ],
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty) {
+      final it = item ?? CatalogItem(id: store.newId(), name: '');
+      it
+        ..name = name.text.trim()
+        ..unitPrice = parseAmount(price.text) ?? 0;
+      store.saveCatalogItem(it);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final s = store.settings;
+    final l = context.l;
+    final q = _query.toLowerCase();
+    final list = store.catalog.where((c) => q.isEmpty || c.name.toLowerCase().contains(q)).toList();
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l.t('catalog'))),
+      floatingActionButton: FloatingActionButton(onPressed: () => _edit(), child: const Icon(Icons.add)),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(l.t('catalogHint'), style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: TextField(
+              decoration: InputDecoration(hintText: l.t('search'), prefixIcon: const Icon(Icons.search), isDense: true),
+              onChanged: (v) => setState(() => _query = v.trim()),
+            ),
+          ),
+          Expanded(
+            child: list.isEmpty
+                ? EmptyState(l.t('noCatalog'), icon: Icons.inventory_2_outlined)
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 88),
+                    itemCount: list.length,
+                    itemBuilder: (ctx, i) {
+                      final it = list[i];
+                      return ListTile(
+                        title: Text(it.name),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(formatMoney(it.unitPrice, s)),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                if (await confirmDialog(context, l.t('confirmDeleteCatalog'))) {
+                                  store.deleteCatalogItem(it);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                        onTap: () => _edit(it),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

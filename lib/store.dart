@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
@@ -14,6 +15,8 @@ class AppStore extends ChangeNotifier {
 
   final List<Customer> customers = [];
   final List<Job> jobs = [];
+  final List<CatalogItem> catalog = [];
+  final List<Expense> expenses = [];
   AppSettings settings = AppSettings();
 
   late Directory _dir;
@@ -26,24 +29,43 @@ class AppStore extends ChangeNotifier {
     final f = File('${_dir.path}/$_fileName');
     if (await f.exists()) {
       try {
-        final data = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-        customers
-          ..clear()
-          ..addAll(((data['customers'] as List?) ?? [])
-              .map((e) => Customer.fromJson(Map<String, dynamic>.from(e as Map))));
-        jobs
-          ..clear()
-          ..addAll(((data['jobs'] as List?) ?? [])
-              .map((e) => Job.fromJson(Map<String, dynamic>.from(e as Map))));
-        if (data['settings'] is Map) {
-          settings = AppSettings.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
-        }
+        _applyData(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
       } catch (e) {
         debugPrint('Veri okunamadı: $e');
       }
     }
     notifyListeners();
   }
+
+  List<Map<String, dynamic>> _list(dynamic v) =>
+      ((v as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+  void _applyData(Map<String, dynamic> data) {
+    customers
+      ..clear()
+      ..addAll(_list(data['customers']).map(Customer.fromJson));
+    jobs
+      ..clear()
+      ..addAll(_list(data['jobs']).map(Job.fromJson));
+    catalog
+      ..clear()
+      ..addAll(_list(data['catalog']).map(CatalogItem.fromJson));
+    expenses
+      ..clear()
+      ..addAll(_list(data['expenses']).map(Expense.fromJson));
+    if (data['settings'] is Map) {
+      settings = AppSettings.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
+    }
+  }
+
+  Map<String, dynamic> _dataMap() => {
+        'version': 2,
+        'customers': customers.map((c) => c.toJson()).toList(),
+        'jobs': jobs.map((j) => j.toJson()).toList(),
+        'catalog': catalog.map((c) => c.toJson()).toList(),
+        'expenses': expenses.map((e) => e.toJson()).toList(),
+        'settings': settings.toJson(),
+      };
 
   String newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_rnd.nextInt(1 << 20).toRadixString(36)}';
@@ -62,15 +84,170 @@ class AppStore extends ChangeNotifier {
   Future<void> _writeNow() async {
     final f = File('${_dir.path}/$_fileName');
     final tmp = File('${f.path}.tmp');
-    final data = jsonEncode({
-      'version': 1,
-      'customers': customers.map((c) => c.toJson()).toList(),
-      'jobs': jobs.map((j) => j.toJson()).toList(),
-      'settings': settings.toJson(),
-    });
-    await tmp.writeAsString(data, flush: true);
+    await tmp.writeAsString(jsonEncode(_dataMap()), flush: true);
     await tmp.rename(f.path);
   }
+
+  // ---------- Yedekleme ----------
+  /// Tüm veri + fotoğraflar + logo tek bir .json dosyasına yazılır.
+  Future<File> createBackup() async {
+    await _saveQueue;
+    final photos = <String, String>{};
+    for (final j in jobs) {
+      for (final name in [...j.beforePhotos, ...j.afterPhotos]) {
+        final f = photoFile(name);
+        if (await f.exists()) photos[name] = base64Encode(await f.readAsBytes());
+      }
+    }
+    String? logo;
+    if (settings.hasLogo && await logoFile.exists()) logo = base64Encode(await logoFile.readAsBytes());
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final stamp = '${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}';
+    final tmpDir = await getTemporaryDirectory();
+    final out = File('${tmpDir.path}/usta_yedek_$stamp.json');
+    await out.writeAsString(jsonEncode({
+      'app': 'usta_defteri',
+      'createdAt': now.toIso8601String(),
+      'data': _dataMap(),
+      'photos': photos,
+      'logo': logo,
+    }));
+    return out;
+  }
+
+  /// Yedek dosyasını geri yükler; mevcut verinin yerine geçer.
+  Future<void> restoreBackup(String path) async {
+    final m = jsonDecode(await File(path).readAsString());
+    if (m is! Map || m['app'] != 'usta_defteri' || m['data'] is! Map) {
+      throw const FormatException('Geçersiz yedek dosyası');
+    }
+    final photos = Map<String, dynamic>.from((m['photos'] as Map?) ?? {});
+    for (final e in photos.entries) {
+      await photoFile(e.key).writeAsBytes(base64Decode(e.value as String));
+    }
+    if (m['logo'] is String) await logoFile.writeAsBytes(base64Decode(m['logo'] as String));
+    _applyData(Map<String, dynamic>.from(m['data'] as Map));
+    _changed();
+  }
+
+  // ---------- Logo ----------
+  File get logoFile => File('${_dir.path}/logo.img');
+
+  Future<void> setLogo(String sourcePath) async {
+    await File(sourcePath).copy(logoFile.path);
+    settings.hasLogo = true;
+    PaintingBinding.instance.imageCache.clear();
+    _changed();
+  }
+
+  Future<void> removeLogo() async {
+    try {
+      if (await logoFile.exists()) await logoFile.delete();
+    } catch (_) {}
+    settings.hasLogo = false;
+    _changed();
+  }
+
+  // ---------- Malzeme kataloğu ----------
+  void _sortCatalog() => catalog.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+  /// İşe girilen malzemeleri kataloğa öğretir (yeni ad eklenir, fiyat güncellenir).
+  void learnMaterials(List<MaterialItem> items) {
+    for (final m in items) {
+      final name = m.name.trim();
+      if (name.isEmpty) continue;
+      final existing = catalog.where((c) => c.name.toLowerCase() == name.toLowerCase());
+      if (existing.isEmpty) {
+        catalog.add(CatalogItem(id: newId(), name: name, unitPrice: m.unitPrice));
+      } else if (m.unitPrice > 0) {
+        existing.first.unitPrice = m.unitPrice;
+      }
+    }
+    _sortCatalog();
+    _changed();
+  }
+
+  void saveCatalogItem(CatalogItem item) {
+    if (!catalog.any((c) => c.id == item.id)) catalog.add(item);
+    _sortCatalog();
+    _changed();
+  }
+
+  void deleteCatalogItem(CatalogItem item) {
+    catalog.removeWhere((c) => c.id == item.id);
+    _changed();
+  }
+
+  // ---------- Giderler ----------
+  void saveExpense(Expense e) {
+    if (!expenses.any((x) => x.id == e.id)) expenses.add(e);
+    expenses.sort((a, b) => b.date.compareTo(a.date));
+    _changed();
+  }
+
+  void deleteExpense(Expense e) {
+    expenses.removeWhere((x) => x.id == e.id);
+    _changed();
+  }
+
+  List<Expense> expensesForJob(String jobId) => expenses.where((e) => e.jobId == jobId).toList();
+
+  double jobCost(Job job) => expensesForJob(job.id).fold(0.0, (s, e) => s + e.amount);
+
+  // ---------- Dönem hesapları ----------
+  static bool _inRange(DateTime d, DateTime from, DateTime to) => !d.isBefore(from) && d.isBefore(to);
+
+  double incomeBetween(DateTime from, DateTime to) {
+    double sum = 0;
+    for (final j in jobs) {
+      for (final p in j.payments) {
+        if (_inRange(p.date, from, to)) sum += p.amount;
+      }
+    }
+    return sum;
+  }
+
+  List<Expense> expensesBetween(DateTime from, DateTime to) =>
+      expenses.where((e) => _inRange(e.date, from, to)).toList();
+
+  double expenseTotalBetween(DateTime from, DateTime to) =>
+      expensesBetween(from, to).fold(0.0, (s, e) => s + e.amount);
+
+  Map<String, double> expenseByCategory(DateTime from, DateTime to) {
+    final m = <String, double>{};
+    for (final e in expensesBetween(from, to)) {
+      m[e.category] = (m[e.category] ?? 0) + e.amount;
+    }
+    return m;
+  }
+
+  /// Dönemde en çok ödeme yapan müşteriler.
+  List<(Customer, double)> topCustomers(DateTime from, DateTime to, {int count = 5}) {
+    final m = <String, double>{};
+    for (final j in jobs) {
+      if (j.customerId == null) continue;
+      for (final p in j.payments) {
+        if (_inRange(p.date, from, to)) m[j.customerId!] = (m[j.customerId!] ?? 0) + p.amount;
+      }
+    }
+    final list = <(Customer, double)>[];
+    m.forEach((id, v) {
+      final c = customerById(id);
+      if (c != null) list.add((c, v));
+    });
+    list.sort((a, b) => b.$2.compareTo(a.$2));
+    return list.take(count).toList();
+  }
+
+  List<Job> jobsOnDay(DateTime day) => jobs
+      .where((j) =>
+          j.scheduledDate != null &&
+          j.scheduledDate!.year == day.year &&
+          j.scheduledDate!.month == day.month &&
+          j.scheduledDate!.day == day.day)
+      .toList()
+    ..sort((a, b) => a.scheduledDate!.compareTo(b.scheduledDate!));
 
   // ---------- Müşteriler ----------
   Customer? customerById(String? id) {
@@ -167,6 +344,9 @@ class AppStore extends ChangeNotifier {
       } catch (_) {}
     }
     jobs.removeWhere((j) => j.id == job.id);
+    for (final e in expenses) {
+      if (e.jobId == job.id) e.jobId = null;
+    }
     _changed();
   }
 
@@ -225,6 +405,11 @@ class AppStore extends ChangeNotifier {
     ];
     list.sort((a, b) => b.$2.date.compareTo(a.$2.date));
     return list;
+  }
+
+  double get expenseThisMonth {
+    final now = DateTime.now();
+    return expenseTotalBetween(DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
   }
 
   int countByStatus(JobStatus s) => jobs.where((j) => j.status == s).length;

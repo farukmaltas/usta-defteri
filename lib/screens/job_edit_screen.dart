@@ -12,7 +12,8 @@ import 'job_detail_screen.dart';
 class JobEditScreen extends StatefulWidget {
   final String? jobId;
   final String? initialCustomerId;
-  const JobEditScreen({super.key, this.jobId, this.initialCustomerId});
+  final DateTime? initialDate;
+  const JobEditScreen({super.key, this.jobId, this.initialCustomerId, this.initialDate});
 
   @override
   State<JobEditScreen> createState() => _JobEditScreenState();
@@ -42,7 +43,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
     _customerId = j?.customerId ?? widget.initialCustomerId;
     _address = TextEditingController(text: j?.address ?? store.customerById(_customerId)?.address ?? '');
     _status = j?.status ?? JobStatus.quote;
-    _date = j?.scheduledDate;
+    _date = j?.scheduledDate ?? widget.initialDate;
     _materials = j?.materials.map((m) => m.copy()).toList() ?? [];
   }
 
@@ -88,7 +89,19 @@ class _JobEditScreenState extends State<JobEditScreen> {
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
-    if (d != null) setState(() => _date = d);
+    if (d == null) return;
+    final old = _date;
+    setState(() => _date = DateTime(d.year, d.month, d.day, old?.hour ?? 0, old?.minute ?? 0));
+  }
+
+  Future<void> _pickTime() async {
+    final base = _date ?? DateTime.now();
+    final t = await showTimePicker(
+      context: context,
+      initialTime: _date != null && hasTime(_date!) ? TimeOfDay.fromDateTime(_date!) : const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (t == null) return;
+    setState(() => _date = DateTime(base.year, base.month, base.day, t.hour, t.minute));
   }
 
   void _save() {
@@ -96,6 +109,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
     final store = context.read<AppStore>();
     final labor = parseAmount(_labor.text) ?? 0;
     final existing = _existing;
+    store.learnMaterials(_materials);
     if (existing != null) {
       existing
         ..title = _title.text.trim()
@@ -188,7 +202,17 @@ class _JobEditScreenState extends State<JobEditScreen> {
                     label: Text(_date == null ? l.t('pickDate') : formatDate(_date!, s.languageCode)),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _pickTime,
+                  icon: const Icon(Icons.schedule),
+                  label: Text(_date != null && hasTime(_date!) ? formatTime(_date!) : l.t('time')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
                 Expanded(
                   child: DropdownButtonFormField<JobStatus>(
                     key: ValueKey(_status),
@@ -269,6 +293,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
   late final TextEditingController _name;
   late final TextEditingController _qty;
   late final TextEditingController _price;
+  final FocusNode _nameFocus = FocusNode();
 
   @override
   void initState() {
@@ -284,12 +309,16 @@ class _MaterialDialogState extends State<MaterialDialog> {
     _name.dispose();
     _qty.dispose();
     _price.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
+    final store = context.read<AppStore>();
+    final catalog = store.catalog;
+    final settings = store.settings;
     String? numValidator(String? v) => (v == null || parseAmount(v) == null) ? l.t('invalidNumber') : null;
     return AlertDialog(
       title: Text(widget.existing == null ? l.t('addMaterial') : l.t('edit')),
@@ -298,12 +327,48 @@ class _MaterialDialogState extends State<MaterialDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextFormField(
-              controller: _name,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: l.t('materialName')),
-              validator: (v) => (v == null || v.trim().isEmpty) ? l.t('required') : null,
+            RawAutocomplete<CatalogItem>(
+              textEditingController: _name,
+              focusNode: _nameFocus,
+              displayStringForOption: (c) => c.name,
+              optionsBuilder: (value) {
+                final q = value.text.trim().toLowerCase();
+                if (q.isEmpty) return const Iterable<CatalogItem>.empty();
+                return catalog.where((c) => c.name.toLowerCase().contains(q)).take(8);
+              },
+              onSelected: (c) {
+                if (c.unitPrice > 0) _price.text = formatQty(c.unitPrice);
+              },
+              fieldViewBuilder: (ctx, controller, focus, onSubmit) => TextFormField(
+                controller: controller,
+                focusNode: focus,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: l.t('materialName')),
+                validator: (v) => (v == null || v.trim().isEmpty) ? l.t('required') : null,
+              ),
+              optionsViewBuilder: (ctx, onSelected, options) => Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 220, maxWidth: 280),
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      children: options
+                          .map((o) => ListTile(
+                                dense: true,
+                                title: Text(o.name),
+                                trailing: Text(formatMoney(o.unitPrice, settings)),
+                                onTap: () => onSelected(o),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
             Row(
