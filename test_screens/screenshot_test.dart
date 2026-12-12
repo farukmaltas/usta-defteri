@@ -199,6 +199,23 @@ void main() {
     await _shot('08_ayarlar');
   });
 
+  testWidgets('20 drive yedeği', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Ayarlar'));
+    await tester.scrollUntilVisible(find.text('Google Drive yedeği'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
+    await tester.pumpAndSettle();
+    await _shot('20_drive_yedegi');
+  });
+
+  testWidgets('21 iş hızlı işlemler', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('İşler'));
+    await tester.longPress(find.descendant(of: find.byType(Dismissible).first, matching: find.byType(ListTile)));
+    await tester.pumpAndSettle();
+    await _shot('21_is_islemleri');
+  });
+
   testWidgets('09 işletme bilgileri', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
