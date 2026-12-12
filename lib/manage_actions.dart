@@ -84,8 +84,10 @@ Future<void> showJobActions(BuildContext context, Job job) async {
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
@@ -145,6 +147,7 @@ Future<void> showJobActions(BuildContext context, Job job) async {
           ),
         ],
       ),
+      ),
     ),
   );
 }
@@ -155,8 +158,10 @@ Future<void> showCustomerActions(BuildContext context, Customer c) async {
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (ctx) => SafeArea(
-      child: Column(
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
@@ -198,6 +203,7 @@ Future<void> showCustomerActions(BuildContext context, Customer c) async {
             },
           ),
         ],
+      ),
       ),
     ),
   );
