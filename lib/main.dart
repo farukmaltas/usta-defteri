@@ -47,9 +47,77 @@ class UstaApp extends StatelessWidget {
     );
   }
 
-  ThemeData _theme(Brightness b) => ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0), brightness: b),
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      );
+  ThemeData _theme(Brightness b) {
+    final dark = b == Brightness.dark;
+    // Kurumsal palet: lacivert ana renk, gri-mavi zemin, beyaz kartlar.
+    const navy = Color(0xFF1F4E8C);
+    final scheme = ColorScheme.fromSeed(seedColor: navy, brightness: b).copyWith(
+      primary: dark ? null : navy,
+    );
+    final bg = dark ? const Color(0xFF12161C) : const Color(0xFFF1F4F9);
+    final card = dark ? const Color(0xFF1B2129) : Colors.white;
+    final line = dark ? const Color(0xFF2A323D) : const Color(0xFFE2E7EF);
+    final ink = dark ? const Color(0xFFE6EAF0) : const Color(0xFF1B2638);
+    final radius = BorderRadius.circular(14);
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: bg,
+      appBarTheme: AppBarTheme(
+        backgroundColor: card,
+        foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        shape: Border(bottom: BorderSide(color: line)),
+        titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ink),
+      ),
+      cardTheme: CardThemeData(
+        color: card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.all(4),
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: card,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: dark ? scheme.primaryContainer : const Color(0xFFDCE6F4),
+        elevation: 0,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: card,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: line)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: line)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: scheme.primary, width: 1.6),
+        ),
+      ),
+      dividerColor: line,
+      dividerTheme: DividerThemeData(color: line),
+      chipTheme: ChipThemeData(
+        backgroundColor: card,
+        side: BorderSide(color: line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          side: BorderSide(color: line),
+          backgroundColor: card,
+        ),
+      ),
+    );
+  }
 }

@@ -55,7 +55,14 @@ class StatCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Icon(icon, color: color ?? theme.colorScheme.primary),
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: (color ?? theme.colorScheme.primary).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 20, color: color ?? theme.colorScheme.primary),
+              ),
               const Spacer(),
               if (onTap != null) Icon(Icons.chevron_right, size: 18, color: theme.colorScheme.outline),
             ]),
