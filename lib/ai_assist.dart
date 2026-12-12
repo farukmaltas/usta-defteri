@@ -52,7 +52,11 @@ ${tr ? 'Kurallar: Emin değilsen confidence=low yaz ve bunu problem içinde beli
 Future<AiSuggestion> suggestFromPhoto(Uint8List jpeg, {String note = '', String lang = 'tr'}) async {
   final model = FirebaseAI.googleAI().generativeModel(
     model: geminiModel,
-    generationConfig: GenerationConfig(responseMimeType: 'application/json', temperature: 0.3),
+    generationConfig: GenerationConfig(
+      responseMimeType: 'application/json',
+      temperature: 0.3,
+      thinkingConfig: ThinkingConfig.withThinkingLevel(ThinkingLevel.minimal),
+    ),
   );
   final res = await model.generateContent([
     Content.multi([TextPart(_prompt(lang, note)), InlineDataPart('image/jpeg', jpeg)]),

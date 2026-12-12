@@ -164,13 +164,18 @@ Stream<String> askAssistant({
   final model = FirebaseAI.googleAI().generativeModel(
     model: geminiModel,
     systemInstruction: Content.system(systemPrompt),
-    generationConfig: GenerationConfig(temperature: 0.4),
+    // Uzun "düşünme" ilk cevabı geciktiriyordu: düşük düşünme seviyesi + cevap uzunluğu sınırı
+    generationConfig: GenerationConfig(
+      temperature: 0.4,
+      maxOutputTokens: 1500,
+      thinkingConfig: ThinkingConfig.withThinkingLevel(ThinkingLevel.low),
+    ),
   );
   final msgs = convo.messages.where((m) => m.text.trim().isNotEmpty || m.image != null).toList();
   if (msgs.isEmpty || msgs.last.role != 'user') return;
   final last = msgs.last;
-  // Geçmiş: son 20 mesaj, maliyet için eski fotoğraflar metin olarak geçer
-  final past = msgs.sublist(max(0, msgs.length - 21), msgs.length - 1);
+  // Geçmiş: son 12 mesaj, maliyet için eski fotoğraflar metin olarak geçer
+  final past = msgs.sublist(max(0, msgs.length - 13), msgs.length - 1);
   final history = <Content>[
     for (final m in past)
       Content(m.role == 'model' ? 'model' : 'user', [

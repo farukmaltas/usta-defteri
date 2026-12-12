@@ -90,7 +90,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   Future<void> _attach(ImageSource src) async {
     final store = context.read<AppStore>();
-    final x = await ImagePicker().pickImage(source: src, maxWidth: 1280, imageQuality: 80);
+    final x = await ImagePicker().pickImage(source: src, maxWidth: 1024, imageQuality: 75);
     if (x == null) return;
     final name = 'ai_${store.newId()}.jpg';
     await File(x.path).copy(store.photoFile(name).path);
