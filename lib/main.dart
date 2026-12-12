@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import 'l10n.dart';
 import 'notifications.dart';
 import 'screens/home_shell.dart';
 import 'store.dart';
+import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,15 +51,15 @@ class UstaApp extends StatelessWidget {
 
   ThemeData _theme(Brightness b) {
     final dark = b == Brightness.dark;
-    // Kurumsal palet: lacivert ana renk, gri-mavi zemin, beyaz kartlar.
-    const navy = Color(0xFF1F4E8C);
-    final scheme = ColorScheme.fromSeed(seedColor: navy, brightness: b).copyWith(
-      primary: dark ? null : navy,
+    // Kurumsal palet: lacivert üst/alt çubuk, amber vurgu, gri-mavi zemin, beyaz kartlar.
+    final scheme = ColorScheme.fromSeed(seedColor: AppColors.navy, brightness: b).copyWith(
+      primary: dark ? null : AppColors.navy,
+      secondary: AppColors.amber,
     );
-    final bg = dark ? const Color(0xFF12161C) : const Color(0xFFF1F4F9);
-    final card = dark ? const Color(0xFF1B2129) : Colors.white;
-    final line = dark ? const Color(0xFF2A323D) : const Color(0xFFE2E7EF);
-    final ink = dark ? const Color(0xFFE6EAF0) : const Color(0xFF1B2638);
+    final bg = dark ? const Color(0xFF10151C) : const Color(0xFFE3E9F1);
+    final card = dark ? const Color(0xFF1A212B) : Colors.white;
+    final line = dark ? const Color(0xFF2A323D) : const Color(0xFFD3DCE7);
+    final bar = dark ? const Color(0xFF16202D) : AppColors.navy;
     final radius = BorderRadius.circular(14);
 
     return ThemeData(
@@ -66,14 +68,14 @@ class UstaApp extends StatelessWidget {
       colorScheme: scheme,
       scaffoldBackgroundColor: bg,
       appBarTheme: AppBarTheme(
-        backgroundColor: card,
-        foregroundColor: ink,
+        backgroundColor: bar,
+        foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        shape: Border(bottom: BorderSide(color: line)),
-        titleTextStyle: TextStyle(fontFamily: 'Roboto', fontSize: 20, fontWeight: FontWeight.w600, color: ink),
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        titleTextStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white),
       ),
       cardTheme: CardThemeData(
         color: card,
@@ -83,10 +85,19 @@ class UstaApp extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: card,
+        backgroundColor: bar,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: dark ? scheme.primaryContainer : const Color(0xFFDCE6F4),
+        indicatorColor: AppColors.amber,
         elevation: 0,
+        iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(
+              color: st.contains(WidgetState.selected) ? AppColors.navy : Colors.white70,
+            )),
+        labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(
+              fontFamily: 'Roboto',
+              fontSize: 12,
+              fontWeight: st.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+              color: st.contains(WidgetState.selected) ? Colors.white : Colors.white70,
+            )),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -118,7 +129,7 @@ class UstaApp extends StatelessWidget {
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 16),
           textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 15, fontWeight: FontWeight.w600),
-          foregroundColor: dark ? null : navy,
+          foregroundColor: dark ? null : AppColors.navy,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           side: BorderSide(color: dark ? line : const Color(0xFFC9D3E2)),
           backgroundColor: card,

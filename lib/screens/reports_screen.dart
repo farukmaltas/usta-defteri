@@ -67,6 +67,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         title: Text(l.t('reports')),
         actions: [
           TextButton.icon(
+            style: appBarButtonStyle(),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())),
             icon: const Icon(Icons.receipt_long_outlined),
             label: Text(l.t('expenses')),

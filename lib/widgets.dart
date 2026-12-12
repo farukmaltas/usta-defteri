@@ -153,3 +153,36 @@ class CyberCredit extends StatelessWidget {
     );
   }
 }
+
+/// Uygulamanın kurumsal renkleri.
+class AppColors {
+  static const navy = Color(0xFF1B365D);
+  static const amber = Color(0xFFF2A541);
+  static const green = Color(0xFF1E9E61);
+  static const whatsapp = Color(0xFF25D366);
+  static const teal = Color(0xFF00897B);
+  static const orange = Color(0xFFE0820B);
+  static const purple = Color(0xFF6A4FB3);
+  static const red = Color(0xFFD64545);
+  static const blue = Color(0xFF2F6FD6);
+}
+
+/// Lacivert üst çubuktaki yazılı butonlar için beyaz stil.
+ButtonStyle appBarButtonStyle() => TextButton.styleFrom(foregroundColor: Colors.white);
+
+/// Menü satırları için renkli kare ikon.
+class IconBadge extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  const IconBadge(this.icon, this.color, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(10)),
+      child: Icon(icon, color: Colors.white, size: 20),
+    );
+  }
+}

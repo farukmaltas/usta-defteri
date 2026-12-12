@@ -147,7 +147,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_existing == null ? l.t('newJob') : l.t('editJob')),
-        actions: [TextButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined), label: Text(l.t('save'))), const SizedBox(width: 4)],
+        actions: [TextButton.icon(style: appBarButtonStyle(), onPressed: _save, icon: const Icon(Icons.save_outlined), label: Text(l.t('save'))), const SizedBox(width: 4)],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

@@ -114,23 +114,26 @@ class JobDetailScreen extends StatelessWidget {
             runSpacing: 8,
             children: [
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.green),
                 onPressed: () => sendQuoteWhatsApp(context, job),
                 icon: const Icon(Icons.send),
                 label: Text(l.t('sendQuoteWa')),
               ),
-              OutlinedButton.icon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
                 onPressed: () => sharePdfQuote(context, job),
                 icon: Icon(store.isProActive ? Icons.picture_as_pdf : Icons.lock_outline),
                 label: Text(l.t('pdfQuote')),
               ),
-              OutlinedButton.icon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.teal),
                 onPressed: () => shareJobReport(context, job),
                 icon: Icon(store.isProActive ? Icons.photo_library_outlined : Icons.lock_outline),
                 label: Text(l.t('jobReport')),
               ),
               if (job.balance > 0.009 && job.status != JobStatus.quote)
-                OutlinedButton.icon(
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.orange),
                   onPressed: () => sendReminderWhatsApp(context, job),
                   icon: const Icon(Icons.notifications_active_outlined),
                   label: Text(l.t('sendReminder')),

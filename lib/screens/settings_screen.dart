@@ -70,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l.t('navSettings')),
-        actions: [TextButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined), label: Text(l.t('save'))), const SizedBox(width: 4)],
+        actions: [TextButton.icon(style: appBarButtonStyle(), onPressed: _save, icon: const Icon(Icons.save_outlined), label: Text(l.t('save'))), const SizedBox(width: 4)],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -113,7 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(height: 32),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.language),
+            leading: const IconBadge(Icons.language, AppColors.blue),
             title: Text(l.t('language')),
             trailing: DropdownButton<String>(
               value: s.languageCode,
@@ -129,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.dark_mode_outlined),
+            leading: const IconBadge(Icons.dark_mode_outlined, AppColors.navy),
             title: Text(l.t('theme')),
             trailing: DropdownButton<String>(
               value: s.themeMode,
@@ -148,7 +148,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(height: 32),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.workspace_premium),
+            leading: const IconBadge(Icons.workspace_premium, AppColors.amber),
             title: Text(l.t('proTitle')),
             subtitle: Text(store.inTrial
                 ? l.t('trialLeft', {'days': '${store.trialDaysLeft}'})
@@ -165,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Image.file(store.logoFile, width: 40, height: 40, fit: BoxFit.contain,
                         errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
                   )
-                : const Icon(Icons.image_outlined),
+                : const IconBadge(Icons.image_outlined, AppColors.purple),
             title: Text(l.t('logo')),
             subtitle: Text(l.t('logoHint')),
             trailing: s.hasLogo
@@ -179,7 +179,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // ---- Bildirimler ----
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.notifications_outlined),
+            secondary: const IconBadge(Icons.notifications_outlined, AppColors.red),
             title: Text(l.t('notifications')),
             subtitle: Text(l.t('notificationsHint')),
             value: s.notificationsEnabled,
@@ -192,7 +192,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // ---- Katalog ----
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.inventory_2_outlined),
+            leading: const IconBadge(Icons.inventory_2_outlined, AppColors.teal),
             title: Text(l.t('catalog')),
             trailing: Text('${store.catalog.length}'),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogScreen())),
@@ -206,7 +206,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.tonalIcon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.green),
                 onPressed: () async {
                   try {
                     final f = await store.createBackup();
@@ -218,7 +219,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: const Icon(Icons.backup_outlined),
                 label: Text(l.t('backupCreate')),
               ),
-              OutlinedButton.icon(
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.orange),
                 onPressed: () async {
                   try {
                     final r = await FilePicker.platform.pickFiles(type: FileType.any);

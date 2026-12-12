@@ -54,7 +54,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
       appBar: AppBar(
         title: Text(DateFormat('MMMM y', s.languageCode).format(_selected)),
         actions: [
-          TextButton.icon(onPressed: () => setState(_goToday), icon: const Icon(Icons.today), label: Text(l.t('today'))),
+          TextButton.icon(style: appBarButtonStyle(), onPressed: () => setState(_goToday), icon: const Icon(Icons.today), label: Text(l.t('today'))),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
