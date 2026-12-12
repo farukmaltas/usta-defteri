@@ -118,7 +118,7 @@ class DashboardScreen extends StatelessWidget {
                       style: overdue ? TextStyle(color: Colors.red.shade400) : null),
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: j.id))),
                   trailing: IconButton(
-                    tooltip: l.t('sendReminder'),
+                    tooltip: l.t('maintSendReminder'),
                     icon: const Icon(Icons.send, color: AppColors.green),
                     onPressed: () => sendMaintenanceReminder(context, j),
                   ),

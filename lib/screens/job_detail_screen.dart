@@ -198,7 +198,7 @@ class JobDetailScreen extends StatelessWidget {
                               style: FilledButton.styleFrom(backgroundColor: AppColors.green),
                               onPressed: () => sendMaintenanceReminder(context, job),
                               icon: const Icon(Icons.send),
-                              label: Text(l.t('sendReminder')),
+                              label: Text(l.t('maintSendReminder')),
                             ),
                             OutlinedButton.icon(
                               onPressed: () => openNewJob(context,
