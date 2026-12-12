@@ -54,12 +54,12 @@ class _AgendaScreenState extends State<AgendaScreen> {
       appBar: AppBar(
         title: Text(DateFormat('MMMM y', s.languageCode).format(_selected)),
         actions: [
-          TextButton(onPressed: () => setState(_goToday), child: Text(l.t('today'))),
+          TextButton.icon(onPressed: () => setState(_goToday), icon: const Icon(Icons.today), label: Text(l.t('today'))),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openNewJob(context, date: _selected),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_task),
         label: Text(l.t('newJob')),
       ),
       body: Column(

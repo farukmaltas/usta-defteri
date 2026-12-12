@@ -76,7 +76,7 @@ class DashboardScreen extends StatelessWidget {
                   'used': '${store.jobsCreatedThisMonth}',
                   'limit': '${AppStore.freeMonthlyJobLimit}',
                 })),
-                trailing: TextButton(onPressed: () => showProDialog(context), child: Text(l.t('goPro'))),
+                trailing: TextButton.icon(onPressed: () => showProDialog(context), icon: const Icon(Icons.workspace_premium, size: 18), label: Text(l.t('goPro'))),
               ),
             ),
           SectionTitle(l.t('awaitingPayment')),

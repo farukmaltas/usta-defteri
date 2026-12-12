@@ -70,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l.t('navSettings')),
-        actions: [TextButton(onPressed: _save, child: Text(l.t('save')))],
+        actions: [TextButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined), label: Text(l.t('save'))), const SizedBox(width: 4)],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

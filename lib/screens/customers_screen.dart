@@ -104,8 +104,8 @@ class _CustomerDialogState extends State<_CustomerDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.t('cancel'))),
-        FilledButton(onPressed: _save, child: Text(l.t('save'))),
+        TextButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+        FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: Text(l.t('save'))),
       ],
     );
   }
@@ -209,7 +209,7 @@ class CustomerDetailScreen extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openNewJob(context, customerId: c.id),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_task),
         label: Text(l.t('newJob')),
       ),
       body: ListView(

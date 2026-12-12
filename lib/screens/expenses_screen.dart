@@ -136,8 +136,8 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.t('cancel'))),
-        FilledButton(onPressed: _save, child: Text(l.t('save'))),
+        TextButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+        FilledButton.icon(onPressed: _save, icon: const Icon(Icons.check), label: Text(l.t('save'))),
       ],
     );
   }
@@ -196,7 +196,7 @@ class ExpensesScreen extends StatelessWidget {
       appBar: AppBar(title: Text(l.t('expenses'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showExpenseDialog(context),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.receipt_long),
         label: Text(l.t('addExpense')),
       ),
       body: list.isEmpty

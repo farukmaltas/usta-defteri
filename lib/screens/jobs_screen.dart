@@ -69,7 +69,7 @@ class _JobsScreenState extends State<JobsScreen> {
       appBar: AppBar(title: Text(widget.title ?? l.t('navJobs'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openNewJob(context),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_task),
         label: Text(l.t('newJob')),
       ),
       body: Column(

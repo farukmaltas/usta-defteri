@@ -116,7 +116,7 @@ class JobDetailScreen extends StatelessWidget {
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
                 onPressed: () => sendQuoteWhatsApp(context, job),
-                icon: const Icon(Icons.chat),
+                icon: const Icon(Icons.send),
                 label: Text(l.t('sendQuoteWa')),
               ),
               OutlinedButton.icon(
@@ -142,7 +142,7 @@ class JobDetailScreen extends StatelessWidget {
             l.t('payments'),
             trailing: TextButton.icon(
               onPressed: () => _addPayment(context, job),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_card),
               label: Text(l.t('addPayment')),
             ),
           ),
@@ -168,7 +168,7 @@ class JobDetailScreen extends StatelessWidget {
             l.t('jobCosts'),
             trailing: TextButton.icon(
               onPressed: () => showExpenseDialog(context, jobId: job.id),
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.receipt_long_outlined),
               label: Text(l.t('addExpense')),
             ),
           ),
@@ -274,13 +274,14 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.t('cancel'))),
-        FilledButton(
+        TextButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+        FilledButton.icon(
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(context, (parseAmount(_amount.text)!, _note.text.trim()));
           },
-          child: Text(l.t('save')),
+          icon: const Icon(Icons.check),
+          label: Text(l.t('save')),
         ),
       ],
     );

@@ -147,7 +147,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_existing == null ? l.t('newJob') : l.t('editJob')),
-        actions: [TextButton(onPressed: _save, child: Text(l.t('save')))],
+        actions: [TextButton.icon(onPressed: _save, icon: const Icon(Icons.save_outlined), label: Text(l.t('save'))), const SizedBox(width: 4)],
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -240,7 +240,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
             ),
             SectionTitle(
               l.t('materials'),
-              trailing: TextButton.icon(onPressed: () => _editMaterial(), icon: const Icon(Icons.add), label: Text(l.t('addMaterial'))),
+              trailing: TextButton.icon(onPressed: () => _editMaterial(), icon: const Icon(Icons.add_shopping_cart), label: Text(l.t('addMaterial'))),
             ),
             ..._materials.asMap().entries.map((e) => Card(
                   child: ListTile(
@@ -406,8 +406,8 @@ class _MaterialDialogState extends State<MaterialDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.t('cancel'))),
-        FilledButton(
+        TextButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+        FilledButton.icon(
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(
@@ -415,7 +415,8 @@ class _MaterialDialogState extends State<MaterialDialog> {
               MaterialItem(name: _name.text.trim(), qty: parseAmount(_qty.text)!, unitPrice: parseAmount(_price.text)!),
             );
           },
-          child: Text(l.t('save')),
+          icon: const Icon(Icons.check),
+          label: Text(l.t('save')),
         ),
       ],
     );

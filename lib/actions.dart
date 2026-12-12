@@ -19,8 +19,8 @@ Future<bool> confirmDialog(BuildContext context, String message) async {
     builder: (ctx) => AlertDialog(
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.t('cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.t('ok'))),
+        TextButton.icon(onPressed: () => Navigator.pop(ctx, false), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+        FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.check), label: Text(l.t('ok'))),
       ],
     ),
   );
@@ -138,7 +138,7 @@ Future<void> showProDialog(BuildContext context, {String? reason}) {
           Text(l.t('proComing'), style: Theme.of(ctx).textTheme.bodySmall),
         ],
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.t('close')))],
+      actions: [TextButton.icon(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close), label: Text(l.t('close')))],
     ),
   );
 }
