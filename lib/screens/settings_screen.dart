@@ -14,6 +14,7 @@ import 'catalog_screen.dart';
 import 'workers_screen.dart';
 import 'lock_screen.dart';
 import '../cloud_sync.dart';
+import '../drive_backup.dart';
 import '../utils.dart' show formatTime, formatDate;
 
 class SettingsScreen extends StatefulWidget {
@@ -186,6 +187,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const Divider(height: 32),
           // ---- Yedekleme ----
           SectionTitle(l.t('backup')),
+          const DriveBackupCard(),
+          const SizedBox(height: 12),
           Text(l.t('backupHint'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
           Wrap(
@@ -241,6 +244,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: Text(l.t('backupRestore')),
               ),
             ],
+          ),
+          const Divider(height: 32),
+          // ---- Tehlikeli bölge ----
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const IconBadge(Icons.delete_forever_outlined, AppColors.red),
+            title: Text(l.t('resetAll'), style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600)),
+            subtitle: Text(l.t('resetAllHint')),
+            onTap: () => _resetAll(context),
           ),
           const SizedBox(height: 16),
           Text(l.t('about'), style: Theme.of(context).textTheme.bodySmall),
@@ -342,6 +354,200 @@ class CloudAccountCard extends StatelessWidget {
                   ]),
                 const SizedBox(height: 6),
                 Text(l.t('cloudPhotosNote'), style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+/// Tüm verileri silme: önce uyarı, sonra "SİL" yazdırarak onay.
+Future<void> _resetAll(BuildContext context) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  final word = l.t('resetWord');
+  final ctrl = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setD) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: AppColors.red, size: 40),
+        title: Text(l.t('resetAll')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l.t('resetAllWarn', {'word': word})),
+            const SizedBox(height: 12),
+            TextField(controller: ctrl, autofocus: true, onChanged: (_) => setD(() {})),
+          ],
+        ),
+        actions: [
+          TextButton.icon(onPressed: () => Navigator.pop(ctx, false), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+            onPressed: ctrl.text.trim().toUpperCase() == word.toUpperCase() ? () => Navigator.pop(ctx, true) : null,
+            icon: const Icon(Icons.delete_forever),
+            label: Text(l.t('delete')),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok == true) {
+    await store.resetAllData();
+    if (context.mounted) showSnack(context, l.t('resetDone'));
+  }
+}
+
+
+/// Kullanıcının kendi Google Drive'ına otomatik yedek.
+class DriveBackupCard extends StatelessWidget {
+  const DriveBackupCard({super.key});
+
+  String _size(int b) => b > 1024 * 1024 ? '${(b / 1024 / 1024).toStringAsFixed(1)} MB' : '${(b / 1024).round()} KB';
+
+  Future<void> _restore(BuildContext context) async {
+    final store = context.read<AppStore>();
+    final l = context.l;
+    final s = store.settings;
+    try {
+      final files = await DriveBackup.instance.list();
+      if (!context.mounted) return;
+      if (files.isEmpty) {
+        showSnack(context, l.t('driveNoBackups'));
+        return;
+      }
+      final f = await showModalBottomSheet<DriveFile>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(title: Text(l.t('driveChoose'), style: const TextStyle(fontWeight: FontWeight.w600))),
+              ...files.map((f) => ListTile(
+                    leading: const Icon(Icons.cloud_download_outlined),
+                    title: Text(f.created == null ? f.name : '${formatDate(f.created!, s.languageCode)} ${formatTime(f.created!)}'),
+                    subtitle: Text(_size(f.size)),
+                    onTap: () => Navigator.pop(ctx, f),
+                  )),
+            ],
+          ),
+        ),
+      );
+      if (f == null || !context.mounted) return;
+      if (!await confirmDialog(context, l.t('backupRestoreConfirm'))) return;
+      await DriveBackup.instance.restore(store, f);
+      if (context.mounted) showSnack(context, l.t('backupRestored'));
+    } catch (e) {
+      if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final s = store.settings;
+    final l = context.l;
+    return ListenableBuilder(
+      listenable: DriveBackup.instance,
+      builder: (context, _) {
+        final d = DriveBackup.instance;
+        final last = DateTime.tryParse(s.driveLastBackup);
+        return Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const IconBadge(Icons.add_to_drive, AppColors.green),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(l.t('driveTitle'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(
+                        d.busy
+                            ? l.t('driveWorking')
+                            : !s.driveEnabled
+                                ? l.t('driveHint')
+                                : last == null
+                                    ? l.t('driveOn')
+                                    : l.t('driveLast', {
+                                        'time': '${formatDate(last, s.languageCode)} ${formatTime(last)}',
+                                        'size': _size(s.driveLastSize),
+                                      }),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ]),
+                  ),
+                  if (d.busy) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                ]),
+                const SizedBox(height: 10),
+                if (!s.driveEnabled)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.green, minimumSize: const Size.fromHeight(46)),
+                    onPressed: d.busy
+                        ? null
+                        : () async {
+                            try {
+                              await d.connect(store);
+                              if (context.mounted) showSnack(context, l.t('driveDone'));
+                            } catch (e) {
+                              if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                            }
+                          },
+                    icon: const Icon(Icons.add_to_drive),
+                    label: Text(l.t('driveConnect')),
+                  )
+                else ...[
+                  Row(children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+                        onPressed: d.busy
+                            ? null
+                            : () async {
+                                try {
+                                  await d.backupNow(store);
+                                  if (context.mounted) showSnack(context, l.t('driveDone'));
+                                } catch (e) {
+                                  if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                                }
+                              },
+                        icon: const Icon(Icons.cloud_upload_outlined),
+                        label: Text(l.t('driveBackupNow')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: d.busy ? null : () => _restore(context),
+                        icon: const Icon(Icons.cloud_download_outlined),
+                        label: Text(l.t('driveRestore')),
+                      ),
+                    ),
+                  ]),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l.t('driveDaily')),
+                    value: s.driveEnabled,
+                    onChanged: (v) => v ? null : d.disable(store),
+                  ),
+                ],
+                if (!s.driveEnabled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextButton.icon(
+                      onPressed: d.busy ? null : () => _restore(context),
+                      icon: const Icon(Icons.cloud_download_outlined),
+                      label: Text(l.t('driveRestore')),
+                    ),
+                  ),
               ],
             ),
           ),

@@ -592,11 +592,46 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Müşterinin işi varsa silmez, false döner.
-  bool deleteCustomer(Customer c) {
-    if (jobsForCustomer(c.id).isNotEmpty) return false;
+  /// Müşteriyi siler. [withJobs] true ise işleri de silinir, değilse işler müşterisiz kalır.
+  /// Geri alma için gereken bilgiyi döndürür.
+  (int, List<Job>, List<String>) deleteCustomer(Customer c, {bool withJobs = false}) {
+    final index = customers.indexWhere((x) => x.id == c.id);
+    final related = jobsForCustomer(c.id);
+    final removedJobs = <Job>[];
+    final detached = <String>[];
+    for (final j in related) {
+      if (withJobs) {
+        removedJobs.add(j);
+      } else {
+        j.customerId = null;
+        detached.add(j.id);
+      }
+    }
+    if (withJobs) jobs.removeWhere((j) => j.customerId == c.id);
     customers.removeWhere((x) => x.id == c.id);
     _changed();
-    return true;
+    return (index, removedJobs, detached);
+  }
+
+  void restoreCustomer(Customer c, (int, List<Job>, List<String>) info) {
+    final (index, removedJobs, detached) = info;
+    if (!customers.any((x) => x.id == c.id)) customers.insert(index.clamp(0, customers.length), c);
+    for (final j in removedJobs) {
+      if (!jobs.any((x) => x.id == j.id)) jobs.add(j);
+    }
+    for (final j in jobs) {
+      if (detached.contains(j.id)) j.customerId = c.id;
+    }
+    jobs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _changed();
+  }
+
+  void updatePayment(Job job, Payment p, {required double amount, required String note, required String method}) {
+    p
+      ..amount = amount
+      ..note = note
+      ..method = method;
+    _changed();
   }
 
   List<Job> jobsForCustomer(String customerId) =>
@@ -662,18 +697,89 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  Future<void> deleteJob(Job job) async {
-    for (final name in [...job.beforePhotos, ...job.afterPhotos]) {
-      try {
-        final f = photoFile(name);
-        if (await f.exists()) await f.delete();
-      } catch (_) {}
+  /// İşi siler (fotoğraf dosyaları geri alma için hemen silinmez; açılışta temizlenir).
+  /// Geri almak için [restoreJob] ile kullanılacak bilgiyi döndürür.
+  (int, List<String>) deleteJob(Job job) {
+    final index = jobs.indexWhere((j) => j.id == job.id);
+    final linked = <String>[];
+    for (final e in expenses) {
+      if (e.jobId == job.id) {
+        e.jobId = null;
+        linked.add(e.id);
+      }
     }
     jobs.removeWhere((j) => j.id == job.id);
+    _changed();
+    return (index, linked);
+  }
+
+  void restoreJob(Job job, (int, List<String>) info) {
+    final (index, linked) = info;
+    if (jobs.any((j) => j.id == job.id)) return;
+    jobs.insert(index.clamp(0, jobs.length), job);
     for (final e in expenses) {
-      if (e.jobId == job.id) e.jobId = null;
+      if (linked.contains(e.id)) e.jobId = job.id;
     }
     _changed();
+  }
+
+  /// İşin bir kopyasını yeni teklif olarak açar (ödeme, fotoğraf, imza kopyalanmaz).
+  Job duplicateJob(Job src) {
+    final job = createJob(
+      title: src.title,
+      customerId: src.customerId,
+      description: src.description,
+      address: src.address,
+      laborCost: src.laborCost,
+      materials: src.materials.map((m) => m.copy()).toList(),
+      discount: src.discount,
+      vatRate: src.vatRate,
+      vatIncluded: src.vatIncluded,
+    );
+    job.warrantyMonths = src.warrantyMonths;
+    _changed();
+    return job;
+  }
+
+  /// Her şeyi siler (ayarlar ve deneme süresi hariç).
+  Future<void> resetAllData() async {
+    customers.clear();
+    jobs.clear();
+    expenses.clear();
+    catalog.clear();
+    workers.clear();
+    workerEntries.clear();
+    try {
+      final dir = Directory('${_dir.path}/photos');
+      if (await dir.exists()) {
+        await for (final f in dir.list()) {
+          try {
+            await f.delete();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    _changed();
+  }
+
+  /// Hiçbir işe/sohbete bağlı olmayan eski fotoğraf dosyalarını siler.
+  Future<void> cleanupOrphanPhotos() async {
+    try {
+      final used = <String>{
+        for (final j in jobs) ...[...j.beforePhotos, ...j.afterPhotos, if (j.signature != null) j.signature!],
+      };
+      final dir = Directory('${_dir.path}/photos');
+      if (!await dir.exists()) return;
+      await for (final f in dir.list()) {
+        final name = f.uri.pathSegments.last;
+        if (name.startsWith('ai_')) continue; // asistan sohbet fotoğrafları
+        if (!used.contains(name)) {
+          final st = await f.stat();
+          // Geri alma ihtimaline karşı sadece 1 günden eski dosyalar
+          if (DateTime.now().difference(st.modified).inHours > 24) await f.delete();
+        }
+      }
+    } catch (_) {}
   }
 
   // ---------- Ödemeler ----------

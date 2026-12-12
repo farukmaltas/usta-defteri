@@ -13,6 +13,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'firebase_options.dart';
+import 'google_auth.dart';
 import 'store.dart';
 
 /// Firestore ile kayıt bazında iki yönlü eşitleme.
@@ -83,16 +84,10 @@ class CloudSync extends ChangeNotifier {
   }
 
   // ---------- Giriş / çıkış ----------
-  bool _gsInit = false;
-
   /// Android'in kendi Google hesap seçicisiyle giriş (tarayıcı açılmaz).
   Future<void> signIn() async {
     if (!ready) throw StateError(error ?? 'Firebase hazır değil');
-    final gs = GoogleSignIn.instance;
-    if (!_gsInit) {
-      await gs.initialize(serverClientId: googleWebClientId);
-      _gsInit = true;
-    }
+    final gs = await googleSignIn();
     final account = await gs.authenticate();
     final idToken = account.authentication.idToken;
     if (idToken == null) throw StateError('Google kimlik bilgisi alınamadı');

@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'actions.dart';
+import 'l10n.dart';
+import 'models.dart';
+import 'store.dart';
+import 'utils.dart';
+import 'widgets.dart';
+import 'screens/job_detail_screen.dart';
+import 'screens/job_edit_screen.dart';
+import 'screens/customers_screen.dart';
+import 'screens/jobs_screen.dart';
+
+/// İşi onay alarak siler ve 6 saniye "Geri al" imkânı verir. Silindiyse true döner.
+Future<bool> deleteJobWithUndo(BuildContext context, Job job) async {
+  final l = context.l;
+  final store = context.read<AppStore>();
+  final messenger = ScaffoldMessenger.of(context);
+  final ok = await confirmDialog(context, l.t('confirmDeleteJobNamed', {'title': job.title}));
+  if (!ok) return false;
+  final info = store.deleteJob(job);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      duration: const Duration(seconds: 6),
+      content: Text(l.t('jobDeleted', {'title': job.title})),
+      action: SnackBarAction(label: l.t('undo'), onPressed: () => store.restoreJob(job, info)),
+    ));
+  return true;
+}
+
+/// Müşteriyi silme: işleri varsa "sadece müşteri" ya da "müşteri ve işleri" seçeneği sunar.
+Future<bool> deleteCustomerWithUndo(BuildContext context, Customer c) async {
+  final l = context.l;
+  final store = context.read<AppStore>();
+  final messenger = ScaffoldMessenger.of(context);
+  final jobCount = store.jobsForCustomer(c.id).length;
+  bool? withJobs;
+  if (jobCount == 0) {
+    if (!await confirmDialog(context, l.t('confirmDeleteCustomerNamed', {'name': c.name}))) return false;
+    withJobs = false;
+  } else {
+    withJobs = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.person_remove_outlined, size: 36, color: AppColors.red),
+        title: Text(l.t('deleteCustomerTitle', {'name': c.name})),
+        content: Text(l.t('deleteCustomerHasJobs', {'count': '$jobCount'})),
+        actions: [
+          TextButton.icon(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.pop(ctx, false),
+            icon: const Icon(Icons.person_off_outlined),
+            label: Text(l.t('deleteOnlyCustomer')),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: Text(l.t('deleteCustomerAndJobs', {'count': '$jobCount'})),
+          ),
+        ],
+      ),
+    );
+    if (withJobs == null) return false;
+  }
+  final info = store.deleteCustomer(c, withJobs: withJobs);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      duration: const Duration(seconds: 6),
+      content: Text(l.t('customerDeleted', {'name': c.name})),
+      action: SnackBarAction(label: l.t('undo'), onPressed: () => store.restoreCustomer(c, info)),
+    ));
+  return true;
+}
+
+/// İş için hızlı işlemler (uzun basınca).
+Future<void> showJobActions(BuildContext context, Job job) async {
+  final l = context.l;
+  final store = context.read<AppStore>();
+  final nav = Navigator.of(context);
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text(job.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(formatMoney(job.total, store.settings)),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.open_in_new),
+            title: Text(l.t('open')),
+            onTap: () {
+              Navigator.pop(ctx);
+              nav.push(MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: job.id)));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.edit_outlined),
+            title: Text(l.t('edit')),
+            onTap: () {
+              Navigator.pop(ctx);
+              nav.push(MaterialPageRoute(builder: (_) => JobEditScreen(jobId: job.id)));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.copy_all_outlined),
+            title: Text(l.t('duplicateJob')),
+            subtitle: Text(l.t('duplicateJobHint')),
+            onTap: () {
+              Navigator.pop(ctx);
+              final copy = store.duplicateJob(job);
+              nav.push(MaterialPageRoute(builder: (_) => JobEditScreen(jobId: copy.id)));
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Wrap(
+              spacing: 8,
+              children: JobStatus.values
+                  .map((st) => ChoiceChip(
+                        label: Text(statusLabel(l, st)),
+                        selected: job.status == st,
+                        onSelected: (_) {
+                          store.setStatus(job, st);
+                          Navigator.pop(ctx);
+                        },
+                      ))
+                  .toList(),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline, color: AppColors.red),
+            title: Text(l.t('deleteJob'), style: const TextStyle(color: AppColors.red)),
+            onTap: () async {
+              Navigator.pop(ctx);
+              await deleteJobWithUndo(context, job);
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Müşteri için hızlı işlemler (uzun basınca).
+Future<void> showCustomerActions(BuildContext context, Customer c) async {
+  final l = context.l;
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: c.phone.isEmpty ? null : Text(c.phone),
+          ),
+          const Divider(height: 1),
+          if (c.phone.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.call),
+              title: Text(l.t('call')),
+              onTap: () {
+                Navigator.pop(ctx);
+                callCustomer(context, c.phone);
+              },
+            ),
+          ListTile(
+            leading: const Icon(Icons.edit_outlined),
+            title: Text(l.t('edit')),
+            onTap: () {
+              Navigator.pop(ctx);
+              showCustomerDialog(context, existing: c);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.add_task),
+            title: Text(l.t('newJob')),
+            onTap: () {
+              Navigator.pop(ctx);
+              openNewJob(context, customerId: c.id);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline, color: AppColors.red),
+            title: Text(l.t('deleteCustomer'), style: const TextStyle(color: AppColors.red)),
+            onTap: () async {
+              Navigator.pop(ctx);
+              await deleteCustomerWithUndo(context, c);
+            },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Kaydırarak silme için kırmızı arka plan.
+Widget swipeDeleteBackground(BuildContext context) => Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(color: AppColors.red, borderRadius: BorderRadius.circular(14)),
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 20),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(context.l.t('delete'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          const SizedBox(width: 8),
+          const Icon(Icons.delete_outline, color: Colors.white),
+        ],
+      ),
+    );

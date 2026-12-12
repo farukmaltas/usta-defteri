@@ -8,6 +8,7 @@ import '../store.dart';
 import '../utils.dart';
 import '../widgets.dart';
 import 'jobs_screen.dart';
+import '../manage_actions.dart';
 
 /// Yeni müşteri ekler ya da [existing] verilirse düzenler.
 Future<Customer?> showCustomerDialog(BuildContext context, {Customer? existing}) {
@@ -155,7 +156,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     itemBuilder: (ctx, i) {
                       final c = list[i];
                       final bal = store.balanceForCustomer(c.id);
-                      return ListTile(
+                      return Dismissible(
+                        key: ValueKey('cust_${c.id}'),
+                        direction: DismissDirection.endToStart,
+                        background: swipeDeleteBackground(context),
+                        confirmDismiss: (_) => deleteCustomerWithUndo(context, c),
+                        child: ListTile(
                         leading: CircleAvatar(child: Text(c.name.isEmpty ? '?' : c.name.substring(0, 1).toUpperCase())),
                         title: Text(c.name),
                         subtitle: c.phone.isEmpty ? null : Text(c.phone),
@@ -163,6 +169,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                             ? Text(formatMoney(bal, s), style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.bold))
                             : null,
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerDetailScreen(customerId: c.id))),
+                        onLongPress: () => showCustomerActions(context, c),
+                      ),
                       );
                     },
                   ),
@@ -193,16 +201,11 @@ class CustomerDetailScreen extends StatelessWidget {
         actions: [
           IconButton(icon: const Icon(Icons.edit), onPressed: () => showCustomerDialog(context, existing: c)),
           IconButton(
+            tooltip: l.t('deleteCustomer'),
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
-              if (jobs.isNotEmpty) {
-                showSnack(context, l.t('customerHasJobs'));
-                return;
-              }
-              if (await confirmDialog(context, l.t('confirmDeleteCustomer'))) {
-                store.deleteCustomer(c);
-                if (context.mounted) Navigator.pop(context);
-              }
+              final nav = Navigator.of(context);
+              if (await deleteCustomerWithUndo(context, c)) nav.pop();
             },
           ),
         ],

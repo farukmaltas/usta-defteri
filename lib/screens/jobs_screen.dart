@@ -9,6 +9,7 @@ import '../utils.dart';
 import '../widgets.dart';
 import 'job_detail_screen.dart';
 import 'job_edit_screen.dart';
+import '../manage_actions.dart';
 
 enum JobFilter { all, quote, inProgress, done, unpaid }
 
@@ -124,10 +125,16 @@ class JobTile extends StatelessWidget {
     final l = context.l;
     final c = store.customerById(job.customerId);
     final date = job.scheduledDate ?? job.createdAt;
-    return Card(
+    return Dismissible(
+      key: ValueKey('job_${job.id}'),
+      direction: DismissDirection.endToStart,
+      background: swipeDeleteBackground(context),
+      confirmDismiss: (_) => deleteJobWithUndo(context, job),
+      child: Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: ListTile(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: job.id))),
+        onLongPress: () => showJobActions(context, job),
         title: Text(job.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text('${c?.name ?? l.t('noCustomer')} • ${formatDate(date, s.languageCode)}',
             maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -143,6 +150,7 @@ class JobTile extends StatelessWidget {
                 : StatusChip(job.status),
           ],
         ),
+      ),
       ),
     );
   }

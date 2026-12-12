@@ -257,6 +257,9 @@ class AppSettings {
   bool lockBiometric; // parmak izi / yüz ile açma
   String aiQuotaDay; // yyyy-mm-dd
   int aiQuotaCount;
+  bool driveEnabled; // günlük otomatik Drive yedeği
+  String driveLastBackup; // ISO tarih
+  int driveLastSize;
 
   AppSettings({
     this.businessName = '',
@@ -279,6 +282,9 @@ class AppSettings {
     this.lockBiometric = true,
     this.aiQuotaDay = '',
     this.aiQuotaCount = 0,
+    this.driveEnabled = false,
+    this.driveLastBackup = '',
+    this.driveLastSize = 0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -302,6 +308,9 @@ class AppSettings {
         'lockBiometric': lockBiometric,
         'aiQuotaDay': aiQuotaDay,
         'aiQuotaCount': aiQuotaCount,
+        'driveEnabled': driveEnabled,
+        'driveLastBackup': driveLastBackup,
+        'driveLastSize': driveLastSize,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -325,6 +334,9 @@ class AppSettings {
         lockBiometric: j['lockBiometric'] as bool? ?? true,
         aiQuotaDay: j['aiQuotaDay'] as String? ?? '',
         aiQuotaCount: (j['aiQuotaCount'] as num?)?.toInt() ?? 0,
+        driveEnabled: j['driveEnabled'] as bool? ?? false,
+        driveLastBackup: j['driveLastBackup'] as String? ?? '',
+        driveLastSize: (j['driveLastSize'] as num?)?.toInt() ?? 0,
       );
 }
 

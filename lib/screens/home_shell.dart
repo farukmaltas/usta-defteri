@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n.dart';
 import '../notifications.dart';
+import '../drive_backup.dart';
 import '../store.dart';
 import 'agenda_screen.dart';
 import 'customers_screen.dart';
@@ -17,15 +18,30 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.read<AppStore>().settings.notificationsEnabled) Reminders.requestPermission();
+      final store = context.read<AppStore>();
+      if (store.settings.notificationsEnabled) Reminders.requestPermission();
+      DriveBackup.instance.autoIfDue(store);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Uygulama arka plana geçerken günlük Drive yedeği zamanı geldiyse al
+    if (state == AppLifecycleState.paused) DriveBackup.instance.autoIfDue(context.read<AppStore>());
   }
 
   @override

@@ -11,6 +11,7 @@ import '../widgets.dart';
 import 'expenses_screen.dart';
 import 'job_edit_screen.dart';
 import 'jobs_screen.dart';
+import '../manage_actions.dart';
 import 'signature_screen.dart';
 import 'ai_photo_screen.dart';
 import 'assistant_screen.dart';
@@ -44,15 +45,29 @@ class JobDetailScreen extends StatelessWidget {
             icon: const Icon(Icons.edit),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobEditScreen(jobId: job.id))),
           ),
-          IconButton(
-            tooltip: l.t('delete'),
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () async {
-              if (await confirmDialog(context, l.t('confirmDeleteJob'))) {
-                await store.deleteJob(job);
-                if (context.mounted) Navigator.pop(context);
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'copy') {
+                final copy = store.duplicateJob(job);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => JobEditScreen(jobId: copy.id)));
+              } else if (v == 'delete') {
+                final nav = Navigator.of(context);
+                if (await deleteJobWithUndo(context, job)) nav.pop();
               }
             },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'copy',
+                child: ListTile(leading: const Icon(Icons.copy_all_outlined), title: Text(l.t('duplicateJob'))),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: ListTile(
+                  leading: const Icon(Icons.delete_outline, color: AppColors.red),
+                  title: Text(l.t('deleteJob'), style: const TextStyle(color: AppColors.red)),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -316,6 +331,7 @@ class JobDetailScreen extends StatelessWidget {
                         if (await confirmDialog(context, l.t('confirmDeletePayment'))) store.removePayment(job, p);
                       },
                     ),
+                    onTap: () => _editPayment(context, job, p),
                   ),
                 )),
           // ---- Masraflar ----
@@ -384,6 +400,16 @@ class JobDetailScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _editPayment(BuildContext context, Job job, Payment p) async {
+    final store = context.read<AppStore>();
+    final result = await showDialog<(double, String, String)>(
+      context: context,
+      builder: (_) => _PaymentDialog(initial: p.amount, note: p.note, method: p.method, editing: true),
+    );
+    if (result == null) return;
+    store.updatePayment(job, p, amount: result.$1, note: result.$2, method: result.$3);
+  }
+
   Future<void> _addPayment(BuildContext context, Job job) async {
     final store = context.read<AppStore>();
     final result = await showDialog<(double, String, String)>(
@@ -397,7 +423,10 @@ class JobDetailScreen extends StatelessWidget {
 
 class _PaymentDialog extends StatefulWidget {
   final double initial;
-  const _PaymentDialog({required this.initial});
+  final String note;
+  final String method;
+  final bool editing;
+  const _PaymentDialog({required this.initial, this.note = '', this.method = 'cash', this.editing = false});
 
   @override
   State<_PaymentDialog> createState() => _PaymentDialogState();
@@ -412,6 +441,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   @override
   void initState() {
     super.initState();
+    _note.text = widget.note;
+    _method = widget.method;
     _amount = TextEditingController(text: widget.initial > 0 ? formatQty(widget.initial) : '');
   }
 
@@ -427,7 +458,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     final l = context.l;
     final symbol = context.read<AppStore>().settings.currencySymbol;
     return AlertDialog(
-      title: Text(l.t('addPayment')),
+      title: Text(widget.editing ? l.t('editPayment') : l.t('addPayment')),
       content: Form(
         key: _form,
         child: Column(
@@ -533,6 +564,18 @@ class _PhotoSection extends StatelessWidget {
                               ),
                               icon: const Icon(Icons.smart_toy_outlined),
                               label: Text(l.t('asstAsk')),
+                            ),
+                            Builder(
+                              builder: (vctx) => IconButton(
+                                tooltip: l.t('delete'),
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () async {
+                                  if (await confirmDialog(vctx, l.t('deletePhoto'))) {
+                                    await store.removePhoto(job, name);
+                                    if (vctx.mounted) Navigator.pop(vctx);
+                                  }
+                                },
+                              ),
                             ),
                           ],
                         ),

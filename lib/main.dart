@@ -17,6 +17,7 @@ Future<void> main() async {
   await initializeDateFormatting();
   final store = AppStore();
   await store.load();
+  store.cleanupOrphanPhotos();
   await Reminders.init();
   store.addListener(() => Reminders.scheduleSoon(store));
   Reminders.scheduleSoon(store);
