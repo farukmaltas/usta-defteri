@@ -13,6 +13,7 @@ import 'payments_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
 import 'quick_job.dart';
+import 'assistant_screen.dart';
 import 'voice_job.dart';
 import 'receipt_screen.dart';
 import 'insights_screen.dart';
@@ -85,6 +86,43 @@ class DashboardScreen extends StatelessWidget {
           else
             ...today.map((j) => TodayJobCard(job: j)),
           const SizedBox(height: 8),
+          // ---- Usta Asistanı ----
+          Padding(
+            padding: const EdgeInsets.all(4),
+            child: Material(
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: Ink(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0xFF4A3AB8), Color(0xFF8E3FC4)]),
+                ),
+                child: InkWell(
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AssistantScreen())),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.smart_toy_outlined, color: Colors.white, size: 28),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(l.t('asstTitle'),
+                              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 2),
+                          Text(l.t('asstCardHint'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                        ]),
+                      ),
+                      const Icon(Icons.chevron_right, color: Colors.white),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
           Row(children: [
             Expanded(child: StatCard(label: l.t('monthIncome'), value: formatMoney(store.incomeThisMonth, s), icon: Icons.payments, color: Colors.green.shade700,
                 gradient: AppColors.gGreen,

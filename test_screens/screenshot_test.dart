@@ -12,6 +12,7 @@ import 'package:usta_defteri/models.dart';
 import 'package:usta_defteri/store.dart';
 import 'package:usta_defteri/screens/lock_screen.dart';
 import 'package:usta_defteri/screens/receipt_screen.dart';
+import 'package:usta_defteri/screens/assistant_screen.dart';
 
 Future<void> _loadFonts() async {
   final text = FontLoader('Roboto')
@@ -263,5 +264,19 @@ void main() {
     nav.push(MaterialPageRoute(builder: (_) => const ReceiptScreen()));
     await tester.pumpAndSettle();
     await _shot('18_fis_tara');
+  });
+
+  testWidgets('19 usta asistanı', (tester) async {
+    final store = _seed();
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(value: store, child: const UstaApp()));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute(builder: (_) => const AssistantScreen()));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await _shot('19_usta_asistani');
   });
 }

@@ -23,7 +23,7 @@ class AiPhotoScreen extends StatefulWidget {
 }
 
 class _AiPhotoScreenState extends State<AiPhotoScreen> {
-  static const dailyLimit = 20;
+  static const dailyLimit = 60;
   String? _photoPath;
   final _note = TextEditingController();
   bool _busy = false;

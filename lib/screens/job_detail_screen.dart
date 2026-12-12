@@ -13,6 +13,7 @@ import 'job_edit_screen.dart';
 import 'jobs_screen.dart';
 import 'signature_screen.dart';
 import 'ai_photo_screen.dart';
+import 'assistant_screen.dart';
 import 'workers_screen.dart';
 
 class JobDetailScreen extends StatelessWidget {
@@ -33,6 +34,11 @@ class JobDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(l.t('jobNo', {'no': '${job.no}'})),
         actions: [
+          IconButton(
+            tooltip: l.t('asstTitle'),
+            icon: const Icon(Icons.smart_toy_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AssistantScreen(jobId: job.id))),
+          ),
           IconButton(
             tooltip: l.t('edit'),
             icon: const Icon(Icons.edit),
@@ -513,7 +519,23 @@ class _PhotoSection extends StatelessWidget {
                     MaterialPageRoute(
                       builder: (_) => Scaffold(
                         backgroundColor: Colors.black,
-                        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+                        appBar: AppBar(
+                          backgroundColor: Colors.black,
+                          foregroundColor: Colors.white,
+                          actions: [
+                            TextButton.icon(
+                              style: TextButton.styleFrom(foregroundColor: Colors.white),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => AssistantScreen(jobId: job.id, initialPhoto: name),
+                                ),
+                              ),
+                              icon: const Icon(Icons.smart_toy_outlined),
+                              label: Text(l.t('asstAsk')),
+                            ),
+                          ],
+                        ),
                         body: Center(child: InteractiveViewer(child: Image.file(store.photoFile(name)))),
                       ),
                     ),
