@@ -99,4 +99,44 @@ dependencies {{
 }}
 """
         groovy.write_text(g)
+# ML Kit: sadece Latin metin tanıyıcıyı kullanıyoruz; diğer alfabe modülleri pakette yok
+proguard = root / "app/proguard-rules.pro"
+rules = """
+-dontwarn com.google.mlkit.vision.text.chinese.**
+-dontwarn com.google.mlkit.vision.text.devanagari.**
+-dontwarn com.google.mlkit.vision.text.japanese.**
+-dontwarn com.google.mlkit.vision.text.korean.**
+"""
+old = proguard.read_text() if proguard.exists() else ""
+if "mlkit.vision.text.chinese" not in old:
+    proguard.write_text(old + rules)
+pg_marker = "// usta-defteri-proguard"
+if kts.exists():
+    g = kts.read_text()
+    if pg_marker not in g:
+        g += f"""
+{pg_marker}
+android {{
+    buildTypes {{
+        getByName("release") {{
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }}
+    }}
+}}
+"""
+        kts.write_text(g)
+elif groovy.exists():
+    g = groovy.read_text()
+    if pg_marker not in g:
+        g += f"""
+{pg_marker}
+android {{
+    buildTypes {{
+        release {{
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }}
+    }}
+}}
+"""
+        groovy.write_text(g)
 print("android patch tamam")
