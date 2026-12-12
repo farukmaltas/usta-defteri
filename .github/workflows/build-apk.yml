@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
 
@@ -50,3 +52,13 @@ jobs:
         with:
           name: usta-defteri-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Ekran görüntüleri
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: |
+          flutter test --update-goldens test_screens/
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add test_screens/screenshots
+          git diff --cached --quiet || (git commit -m "Ekran görüntüleri güncellendi [skip ci]" && git push)

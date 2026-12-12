@@ -25,6 +25,10 @@ class AppStore extends ChangeNotifier {
   Future<void> _saveQueue = Future.value();
   final Random _rnd = Random();
 
+  /// Testlerde ve ekran görüntüsü üretiminde dosya klasörünü elle vermek için.
+  @visibleForTesting
+  void attachDirectory(Directory d) => _dir = d;
+
   Future<void> load() async {
     _dir = await getApplicationDocumentsDirectory();
     await Directory('${_dir.path}/photos').create(recursive: true);
