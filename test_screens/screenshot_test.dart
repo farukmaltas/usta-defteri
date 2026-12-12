@@ -121,6 +121,14 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
+/// Görünmüyorsa önce ilk kaydırılabilir alanda aşağı kaydırıp sonra dokunur.
+Future<void> _scrollTap(WidgetTester tester, Finder f) async {
+  await tester.scrollUntilVisible(f.first, 300, scrollable: find.byType(Scrollable).first);
+  await tester.pumpAndSettle();
+  await tester.tap(f.first);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() async {
     await initializeDateFormatting();
@@ -134,8 +142,11 @@ void main() {
 
   testWidgets('02 iş detayı', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.text('Banyo tesisatı yenileme'));
+    await _scrollTap(tester, find.text('Banyo tesisatı yenileme'));
     await _shot('02_is_detayi');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await _shot('12_is_detayi_alt');
   });
 
   testWidgets('03 ajanda', (tester) async {
@@ -183,7 +194,7 @@ void main() {
 
   testWidgets('10 koyu iş detayı', (tester) async {
     await _pump(tester, _seed(dark: true));
-    await _tap(tester, find.text('Banyo tesisatı yenileme'));
+    await _scrollTap(tester, find.text('Banyo tesisatı yenileme'));
     await _shot('10_koyu_is_detayi');
   });
 
