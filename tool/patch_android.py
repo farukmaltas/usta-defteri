@@ -139,4 +139,31 @@ android {{
 }}
 """
         groovy.write_text(g)
+# Kalıcı imzalama anahtarı (GitHub secret'tan gelirse kullanılır, yoksa debug imzası)
+sign_marker = "// usta-defteri-signing"
+if kts.exists():
+    g = kts.read_text()
+    if sign_marker not in g:
+        g += f"""
+{sign_marker}
+val ustaKeystore = file("upload-keystore.jks")
+if (ustaKeystore.exists()) {{
+    android {{
+        signingConfigs {{
+            create("usta") {{
+                storeFile = ustaKeystore
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "usta"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }}
+        }}
+        buildTypes {{
+            getByName("release") {{
+                signingConfig = signingConfigs.getByName("usta")
+            }}
+        }}
+    }}
+}}
+"""
+        kts.write_text(g)
 print("android patch tamam")
