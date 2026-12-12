@@ -23,9 +23,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final l = context.l;
     final name = TextEditingController(text: item?.name ?? '');
     final price = TextEditingController(text: item == null || item.unitPrice == 0 ? '' : formatQty(item.unitPrice));
+    var unit = item?.unit ?? 'pcs';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
         title: Text(item == null ? l.t('add') : l.t('edit')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -42,19 +43,27 @@ class _CatalogScreenState extends State<CatalogScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: l.t('unitPrice'), suffixText: store.settings.currencySymbol),
             ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: materialUnits.contains(unit) ? unit : 'pcs',
+              decoration: InputDecoration(labelText: l.t('unit')),
+              items: materialUnits.map((u) => DropdownMenuItem(value: u, child: Text(unitLabel(l, u)))).toList(),
+              onChanged: (v) => setD(() => unit = v ?? 'pcs'),
+            ),
           ],
         ),
         actions: [
           TextButton.icon(onPressed: () => Navigator.pop(ctx, false), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
           FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.check), label: Text(l.t('save'))),
         ],
-      ),
+      )),
     );
     if (ok == true && name.text.trim().isNotEmpty) {
       final it = item ?? CatalogItem(id: store.newId(), name: '');
       it
         ..name = name.text.trim()
-        ..unitPrice = parseAmount(price.text) ?? 0;
+        ..unitPrice = parseAmount(price.text) ?? 0
+        ..unit = unit;
       store.saveCatalogItem(it);
     }
   }
@@ -96,7 +105,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(formatMoney(it.unitPrice, s)),
+                            Text('${formatMoney(it.unitPrice, s)} / ${unitLabel(l, it.unit)}'),
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {

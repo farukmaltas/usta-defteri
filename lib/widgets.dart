@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n.dart';
 import 'models.dart';
+import 'utils.dart';
 
 String statusLabel(L10n l, JobStatus s) => switch (s) {
       JobStatus.quote => l.t('statusQuote'),
@@ -290,5 +291,62 @@ class BackdropPageTransitions extends PageTransitionsBuilder {
       Animation<double> secondaryAnimation, Widget child) {
     return const ZoomPageTransitionsBuilder()
         .buildTransitions(route, context, animation, secondaryAnimation, DarkBackdrop(child: child));
+  }
+}
+
+String unitLabel(L10n l, String unit) => l.t('unit_$unit');
+
+/// "12 m", "1 adet" gibi.
+String qtyWithUnit(L10n l, double qty, String unit) => '${formatQty(qty)} ${unitLabel(l, unit)}';
+
+const vatRates = <double>[0, 1, 10, 20];
+
+/// Ara toplam, iskonto, KDV ve genel toplam satırları.
+List<(String, double, bool)> totalLines(Job job, L10n l) {
+  final lines = <(String, double, bool)>[
+    (l.t('materialsTotal'), job.materialsTotal, false),
+    (l.t('labor'), job.laborCost, false),
+  ];
+  if (job.discount > 0) {
+    lines.add((l.t('subtotal'), job.subtotal, false));
+    lines.add((l.t('discount'), -job.discount, false));
+  }
+  if (job.vatRate > 0) {
+    final label = '${l.t('vatLine', {'rate': formatQty(job.vatRate)})}${job.vatIncluded ? ' ${l.t('vatIncludedNote')}' : ''}';
+    lines.add((label, job.vatAmount, false));
+  }
+  lines.add((l.t('total'), job.total, true));
+  return lines;
+}
+
+class TotalsCard extends StatelessWidget {
+  final Job job;
+  final AppSettings settings;
+  const TotalsCard({super.key, required this.job, required this.settings});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final theme = Theme.of(context);
+    return Card(
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: totalLines(job, l).map((e) {
+            final style = e.$3
+                ? theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)
+                : theme.textTheme.bodyMedium;
+            return Padding(
+              padding: EdgeInsets.only(top: e.$3 ? 8 : 2),
+              child: Row(children: [
+                Expanded(child: Text(e.$1, style: style)),
+                Text(formatMoney(e.$2, settings), style: style),
+              ]),
+            );
+          }).toList(),
+        ),
+      ),
+    );
   }
 }

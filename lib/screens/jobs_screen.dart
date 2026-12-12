@@ -12,14 +12,14 @@ import 'job_edit_screen.dart';
 
 enum JobFilter { all, quote, inProgress, done, unpaid }
 
-Future<void> openNewJob(BuildContext context, {String? customerId, DateTime? date}) async {
+Future<void> openNewJob(BuildContext context, {String? customerId, DateTime? date, String? title}) async {
   final store = context.read<AppStore>();
   if (!store.canCreateJob) {
     await showProDialog(context,
         reason: context.l.t('limitReached', {'limit': '${AppStore.freeMonthlyJobLimit}'}));
     return;
   }
-  await Navigator.push(context, MaterialPageRoute(builder: (_) => JobEditScreen(initialCustomerId: customerId, initialDate: date)));
+  await Navigator.push(context, MaterialPageRoute(builder: (_) => JobEditScreen(initialCustomerId: customerId, initialDate: date, initialTitle: title)));
 }
 
 class JobsScreen extends StatefulWidget {

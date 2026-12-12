@@ -10,6 +10,7 @@ import '../utils.dart';
 import '../widgets.dart';
 import 'expenses_screen.dart';
 import 'job_edit_screen.dart';
+import 'jobs_screen.dart';
 
 class JobDetailScreen extends StatelessWidget {
   final String jobId;
@@ -79,7 +80,17 @@ class JobDetailScreen extends StatelessWidget {
                           onPressed: () => callCustomer(context, c.phone),
                         ),
                 ),
-                if (job.address.isNotEmpty) ListTile(leading: const Icon(Icons.place), title: Text(job.address)),
+                if (job.address.isNotEmpty)
+                  ListTile(
+                    leading: const Icon(Icons.place),
+                    title: Text(job.address),
+                    onTap: () => openAddress(context, job.address),
+                    trailing: IconButton(
+                      tooltip: l.t('directions'),
+                      icon: const Icon(Icons.directions, color: AppColors.blue),
+                      onPressed: () => openAddress(context, job.address),
+                    ),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.event),
                   title: Text(formatDate(job.scheduledDate ?? job.createdAt, s.languageCode) +
@@ -95,12 +106,12 @@ class JobDetailScreen extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  ...job.materials.map((m) => _row('${m.name}  (${formatQty(m.qty)} x ${formatMoney(m.unitPrice, s)})', formatMoney(m.total, s))),
+                  ...job.materials.map((m) => _row(
+                      '${m.name}  (${qtyWithUnit(l, m.qty, m.unit)} x ${formatMoney(m.unitPrice, s)})', formatMoney(m.total, s))),
                   if (job.materials.isNotEmpty) const Divider(),
-                  _row(l.t('materialsTotal'), formatMoney(job.materialsTotal, s)),
-                  _row(l.t('labor'), formatMoney(job.laborCost, s)),
-                  const Divider(),
-                  _row(l.t('total'), formatMoney(job.total, s), bold: true),
+                  ...totalLines(job, l).map((e) => e.$3
+                      ? Column(children: [const Divider(), _row(e.$1, formatMoney(e.$2, s), bold: true)])
+                      : _row(e.$1, formatMoney(e.$2, s))),
                   _row(l.t('paid'), formatMoney(job.paid, s), color: Colors.green.shade700),
                   _row(l.t('balance'), formatMoney(job.balance, s),
                       bold: true, color: job.balance > 0.009 ? Colors.red.shade700 : Colors.green.shade700),
@@ -139,6 +150,72 @@ class JobDetailScreen extends StatelessWidget {
                   label: Text(l.t('sendReminder')),
                 ),
             ],
+          ),
+          // ---- Periyodik bakım ----
+          SectionTitle(l.t('maintenance')),
+          Card(
+            child: job.maintenanceDue == null
+                ? ListTile(
+                    leading: const IconBadge(Icons.event_repeat, AppColors.teal),
+                    title: Text(l.t('maintenanceSet')),
+                    subtitle: Text(l.t('maintHint')),
+                    trailing: const Icon(Icons.add_alarm),
+                    onTap: () => pickMaintenance(context, job),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          const IconBadge(Icons.event_repeat, AppColors.teal),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(l.t('maintenanceDue', {'date': formatDate(job.maintenanceDue!, s.languageCode)}),
+                                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                                Text(
+                                  '${maintenanceDueText(l, job.maintenanceDue!)} • ${job.maintenanceMonths > 0 ? l.t('maintRepeat', {'months': '${job.maintenanceMonths}'}) : l.t('maintOnce')}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: l.t('maintRemove'),
+                            icon: const Icon(Icons.close),
+                            onPressed: () => store.setMaintenance(job, null),
+                          ),
+                        ]),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+                              onPressed: () => sendMaintenanceReminder(context, job),
+                              icon: const Icon(Icons.send),
+                              label: Text(l.t('sendReminder')),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => openNewJob(context,
+                                  customerId: job.customerId, title: '${l.t('maintPrefix')}${job.title}'),
+                              icon: const Icon(Icons.add_task),
+                              label: Text(l.t('maintNewJob')),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => store.completeMaintenance(job),
+                              icon: const Icon(Icons.task_alt),
+                              label: Text(l.t('maintDone')),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
           ),
           // ---- Ödemeler ----
           SectionTitle(

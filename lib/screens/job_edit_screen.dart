@@ -13,7 +13,8 @@ class JobEditScreen extends StatefulWidget {
   final String? jobId;
   final String? initialCustomerId;
   final DateTime? initialDate;
-  const JobEditScreen({super.key, this.jobId, this.initialCustomerId, this.initialDate});
+  final String? initialTitle;
+  const JobEditScreen({super.key, this.jobId, this.initialCustomerId, this.initialDate, this.initialTitle});
 
   @override
   State<JobEditScreen> createState() => _JobEditScreenState();
@@ -25,6 +26,9 @@ class _JobEditScreenState extends State<JobEditScreen> {
   late final TextEditingController _desc;
   late final TextEditingController _address;
   late final TextEditingController _labor;
+  late final TextEditingController _discount;
+  double _vatRate = 0;
+  bool _vatIncluded = true;
   Job? _existing;
   String? _customerId;
   JobStatus _status = JobStatus.quote;
@@ -37,7 +41,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
     final store = context.read<AppStore>();
     _existing = widget.jobId == null ? null : store.jobById(widget.jobId!);
     final j = _existing;
-    _title = TextEditingController(text: j?.title ?? '');
+    _title = TextEditingController(text: j?.title ?? widget.initialTitle ?? '');
     _desc = TextEditingController(text: j?.description ?? '');
     _labor = TextEditingController(text: (j == null || j.laborCost == 0) ? '' : formatQty(j.laborCost));
     _customerId = j?.customerId ?? widget.initialCustomerId;
@@ -45,6 +49,9 @@ class _JobEditScreenState extends State<JobEditScreen> {
     _status = j?.status ?? JobStatus.quote;
     _date = j?.scheduledDate ?? widget.initialDate;
     _materials = j?.materials.map((m) => m.copy()).toList() ?? [];
+    _discount = TextEditingController(text: (j == null || j.discount == 0) ? '' : formatQty(j.discount));
+    _vatRate = j?.vatRate ?? store.settings.defaultVatRate;
+    _vatIncluded = j?.vatIncluded ?? store.settings.defaultVatIncluded;
   }
 
   @override
@@ -53,10 +60,10 @@ class _JobEditScreenState extends State<JobEditScreen> {
     _desc.dispose();
     _address.dispose();
     _labor.dispose();
+    _discount.dispose();
     super.dispose();
   }
 
-  double get _materialsTotal => _materials.fold(0.0, (s, m) => s + m.total);
 
   Future<void> _addCustomer() async {
     final c = await showCustomerDialog(context);
@@ -119,7 +126,10 @@ class _JobEditScreenState extends State<JobEditScreen> {
         ..status = _status
         ..scheduledDate = _date
         ..laborCost = labor
-        ..materials = _materials;
+        ..materials = _materials
+        ..discount = parseAmount(_discount.text) ?? 0
+        ..vatRate = _vatRate
+        ..vatIncluded = _vatIncluded;
       store.updateJob(existing);
       Navigator.pop(context);
     } else {
@@ -132,6 +142,9 @@ class _JobEditScreenState extends State<JobEditScreen> {
         scheduledDate: _date,
         laborCost: labor,
         materials: _materials,
+        discount: parseAmount(_discount.text) ?? 0,
+        vatRate: _vatRate,
+        vatIncluded: _vatIncluded,
       );
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: job.id)));
     }
@@ -247,7 +260,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
                     dense: true,
                     onTap: () => _editMaterial(e.key),
                     title: Text(e.value.name),
-                    subtitle: Text('${formatQty(e.value.qty)} x ${formatMoney(e.value.unitPrice, s)}'),
+                    subtitle: Text('${qtyWithUnit(l, e.value.qty, e.value.unit)} x ${formatMoney(e.value.unitPrice, s)}'),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -268,19 +281,56 @@ class _JobEditScreenState extends State<JobEditScreen> {
               onChanged: (_) => setState(() {}),
               validator: (v) => (v != null && v.trim().isNotEmpty && parseAmount(v) == null) ? l.t('invalidNumber') : null,
             ),
-            const SizedBox(height: 16),
-            Card(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(l.t('total'), style: Theme.of(context).textTheme.titleMedium)),
-                    Text(formatMoney(_materialsTotal + labor, s),
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                  ],
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _discount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l.t('discount'), suffixText: s.currencySymbol, prefixIcon: const Icon(Icons.discount_outlined)),
+              onChanged: (_) => setState(() {}),
+              validator: (v) => (v != null && v.trim().isNotEmpty && parseAmount(v) == null) ? l.t('invalidNumber') : null,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<double>(
+                    key: ValueKey('vat_$_vatRate'),
+                    initialValue: vatRates.contains(_vatRate) ? _vatRate : 0,
+                    decoration: InputDecoration(labelText: l.t('vat'), prefixIcon: const Icon(Icons.percent)),
+                    items: vatRates
+                        .map((r) => DropdownMenuItem(value: r, child: Text(r == 0 ? l.t('vatNone') : '%${formatQty(r)}')))
+                        .toList(),
+                    onChanged: (v) => setState(() => _vatRate = v ?? 0),
+                  ),
                 ),
+                const SizedBox(width: 8),
+                if (_vatRate > 0)
+                  Expanded(
+                    child: CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(l.t('vatIncluded')),
+                      value: _vatIncluded,
+                      onChanged: (v) => setState(() => _vatIncluded = v ?? true),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TotalsCard(
+              job: Job(
+                id: '',
+                no: 0,
+                title: '',
+                createdAt: DateTime.now(),
+                laborCost: labor,
+                materials: _materials,
+                discount: parseAmount(_discount.text) ?? 0,
+                vatRate: _vatRate,
+                vatIncluded: _vatIncluded,
               ),
+              settings: s,
             ),
             const SizedBox(height: 24),
           ],
@@ -304,11 +354,13 @@ class _MaterialDialogState extends State<MaterialDialog> {
   late final TextEditingController _qty;
   late final TextEditingController _price;
   final FocusNode _nameFocus = FocusNode();
+  String _unit = 'pcs';
 
   @override
   void initState() {
     super.initState();
     final m = widget.existing;
+    _unit = m?.unit ?? 'pcs';
     _name = TextEditingController(text: m?.name ?? '');
     _qty = TextEditingController(text: m == null ? '1' : formatQty(m.qty));
     _price = TextEditingController(text: m == null || m.unitPrice == 0 ? '' : formatQty(m.unitPrice));
@@ -348,6 +400,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
               },
               onSelected: (c) {
                 if (c.unitPrice > 0) _price.text = formatQty(c.unitPrice);
+                setState(() => _unit = materialUnits.contains(c.unit) ? c.unit : 'pcs');
               },
               fieldViewBuilder: (ctx, controller, focus, onSubmit) => TextFormField(
                 controller: controller,
@@ -371,7 +424,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
                           .map((o) => ListTile(
                                 dense: true,
                                 title: Text(o.name),
-                                trailing: Text(formatMoney(o.unitPrice, settings)),
+                                trailing: Text('${formatMoney(o.unitPrice, settings)} / ${unitLabel(l, o.unit)}'),
                                 onTap: () => onSelected(o),
                               ))
                           .toList(),
@@ -391,7 +444,23 @@ class _MaterialDialogState extends State<MaterialDialog> {
                     validator: numValidator,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 92,
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey('unit_$_unit'),
+                    initialValue: _unit,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: l.t('unit')),
+                    items: materialUnits.map((u) => DropdownMenuItem(value: u, child: Text(unitLabel(l, u)))).toList(),
+                    onChanged: (v) => setState(() => _unit = v ?? 'pcs'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
                 Expanded(
                   child: TextFormField(
                     controller: _price,
@@ -412,7 +481,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(
               context,
-              MaterialItem(name: _name.text.trim(), qty: parseAmount(_qty.text)!, unitPrice: parseAmount(_price.text)!),
+              MaterialItem(name: _name.text.trim(), qty: parseAmount(_qty.text)!, unitPrice: parseAmount(_price.text)!, unit: _unit),
             );
           },
           icon: const Icon(Icons.check),

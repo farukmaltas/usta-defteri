@@ -21,6 +21,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   late final TextEditingController _iban;
   late final TextEditingController _currency;
   late final TextEditingController _validity;
+  double _vatRate = 0;
+  bool _vatIncluded = true;
 
   @override
   void initState() {
@@ -32,6 +34,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     _iban = TextEditingController(text: s.iban);
     _currency = TextEditingController(text: s.currencySymbol);
     _validity = TextEditingController(text: '${s.quoteValidityDays}');
+    _vatRate = s.defaultVatRate;
+    _vatIncluded = s.defaultVatIncluded;
   }
 
   @override
@@ -51,7 +55,9 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       ..phone = _phone.text.trim()
       ..iban = _iban.text.trim()
       ..currencySymbol = _currency.text.trim().isEmpty ? '₺' : _currency.text.trim()
-      ..quoteValidityDays = int.tryParse(_validity.text.trim()) ?? s.quoteValidityDays;
+      ..quoteValidityDays = int.tryParse(_validity.text.trim()) ?? s.quoteValidityDays
+      ..defaultVatRate = _vatRate
+      ..defaultVatIncluded = _vatIncluded;
     store.saveSettings();
     showSnack(context, context.l.t('saved'));
     Navigator.pop(context);
@@ -107,6 +113,21 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
           _field(_iban, l.t('iban'), Icons.account_balance_outlined, caps: TextCapitalization.characters),
           _field(_currency, l.t('currency'), Icons.currency_lira),
           _field(_validity, l.t('quoteValidity'), Icons.timer_outlined, keyboard: TextInputType.number),
+          DropdownButtonFormField<double>(
+            initialValue: vatRates.contains(_vatRate) ? _vatRate : 0,
+            decoration: InputDecoration(labelText: l.t('defaultVat'), prefixIcon: const Icon(Icons.percent)),
+            items: vatRates
+                .map((r) => DropdownMenuItem(value: r, child: Text(r == 0 ? l.t('vatNone') : '%${r.round()}')))
+                .toList(),
+            onChanged: (v) => setState(() => _vatRate = v ?? 0),
+          ),
+          if (_vatRate > 0)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.t('vatIncluded')),
+              value: _vatIncluded,
+              onChanged: (v) => setState(() => _vatIncluded = v),
+            ),
         ],
       ),
     );

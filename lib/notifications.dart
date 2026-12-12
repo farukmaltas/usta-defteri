@@ -107,6 +107,15 @@ class Reminders {
         }
       }
 
+      // Periyodik bakım: tarihi gelen işler için o gün 10:00'da hatırlatma (60 gün içi).
+      for (final j in store.maintenanceDueSoon(days: 60).take(30)) {
+        final due = j.maintenanceDue!;
+        final at = DateTime(due.year, due.month, due.day, 10);
+        if (!at.isAfter(now)) continue;
+        final who = store.customerById(j.customerId)?.name ?? '';
+        await _at(id++, at, l.t('maintNotifTitle'), [if (who.isNotEmpty) who, j.title].join(' • '));
+      }
+
       // Tamamlanmış ama ödemesi kalan işler: bir sonraki sabah 10:00'da tek özet bildirim.
       final debts = store.jobs.where((j) => j.hasDebt && j.status == JobStatus.done).toList();
       if (debts.isNotEmpty) {

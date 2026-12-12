@@ -186,9 +186,10 @@ class AppStore extends ChangeNotifier {
       if (name.isEmpty) continue;
       final existing = catalog.where((c) => c.name.toLowerCase() == name.toLowerCase());
       if (existing.isEmpty) {
-        catalog.add(CatalogItem(id: newId(), name: name, unitPrice: m.unitPrice));
-      } else if (m.unitPrice > 0) {
-        existing.first.unitPrice = m.unitPrice;
+        catalog.add(CatalogItem(id: newId(), name: name, unitPrice: m.unitPrice, unit: m.unit));
+      } else {
+        if (m.unitPrice > 0) existing.first.unitPrice = m.unitPrice;
+        existing.first.unit = m.unit;
       }
     }
     _sortCatalog();
@@ -267,6 +268,39 @@ class AppStore extends ChangeNotifier {
     return list.take(count).toList();
   }
 
+  /// Bakım tarihi [days] gün içinde olan ya da geçmiş işler (en yakın önce).
+  List<Job> maintenanceDueSoon({int days = 30}) {
+    final limit = DateTime.now().add(Duration(days: days));
+    return jobs.where((j) => j.maintenanceDue != null && j.maintenanceDue!.isBefore(limit)).toList()
+      ..sort((a, b) => a.maintenanceDue!.compareTo(b.maintenanceDue!));
+  }
+
+  List<Job> get maintenanceAll => jobs.where((j) => j.maintenanceDue != null).toList()
+    ..sort((a, b) => a.maintenanceDue!.compareTo(b.maintenanceDue!));
+
+  void setMaintenance(Job job, DateTime? due, {int months = 0}) {
+    job.maintenanceDue = due;
+    job.maintenanceMonths = due == null ? 0 : months;
+    _changed();
+  }
+
+  /// Bakım yapıldı: tekrarlıysa bir sonraki tarihe atar, değilse kaldırır.
+  void completeMaintenance(Job job) {
+    final due = job.maintenanceDue;
+    if (due != null && job.maintenanceMonths > 0) {
+      var next = DateTime(due.year, due.month + job.maintenanceMonths, due.day);
+      final now = DateTime.now();
+      while (next.isBefore(now)) {
+        next = DateTime(next.year, next.month + job.maintenanceMonths, next.day);
+      }
+      job.maintenanceDue = next;
+    } else {
+      job.maintenanceDue = null;
+      job.maintenanceMonths = 0;
+    }
+    _changed();
+  }
+
   List<Job> jobsOnDay(DateTime day) => jobs
       .where((j) =>
           j.scheduledDate != null &&
@@ -336,6 +370,9 @@ class AppStore extends ChangeNotifier {
     DateTime? scheduledDate,
     double laborCost = 0,
     List<MaterialItem>? materials,
+    double discount = 0,
+    double? vatRate,
+    bool? vatIncluded,
   }) {
     final nextNo = jobs.isEmpty ? 1 : jobs.map((j) => j.no).reduce(max) + 1;
     final job = Job(
@@ -350,6 +387,9 @@ class AppStore extends ChangeNotifier {
       scheduledDate: scheduledDate,
       laborCost: laborCost,
       materials: materials,
+      discount: discount,
+      vatRate: vatRate ?? settings.defaultVatRate,
+      vatIncluded: vatIncluded ?? settings.defaultVatIncluded,
     );
     jobs.insert(0, job);
     _changed();

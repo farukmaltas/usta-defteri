@@ -10,6 +10,7 @@ import 'l10n.dart';
 import 'models.dart';
 import 'store.dart';
 import 'utils.dart';
+import 'widgets.dart' show totalLines, qtyWithUnit;
 
 final _accent = PdfColor.fromInt(0xFF1565C0);
 final _grey = PdfColor.fromInt(0xFF616161);
@@ -88,7 +89,7 @@ pw.Widget _customerBox(Job job, Customer? customer, L10n l) => pw.Container(
 pw.Widget _itemsTable(Job job, AppSettings s, L10n l) {
   String m(double v) => formatMoney(v, s);
   final rows = <List<String>>[
-    for (final it in job.materials) [it.name, formatQty(it.qty), m(it.unitPrice), m(it.total)],
+    for (final it in job.materials) [it.name, qtyWithUnit(l, it.qty, it.unit), m(it.unitPrice), m(it.total)],
     if (job.laborCost > 0) [l.t('labor'), '1', m(job.laborCost), m(job.laborCost)],
   ];
   return pw.TableHelper.fromTextArray(
@@ -103,6 +104,29 @@ pw.Widget _itemsTable(Job job, AppSettings s, L10n l) {
       3: pw.Alignment.centerRight,
     },
     cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+  );
+}
+
+/// İskonto ve KDV varsa ara satırlar (toplamdan önce).
+pw.Widget _breakdown(Job job, AppSettings s, L10n l) {
+  if (job.discount <= 0 && job.vatRate <= 0) return pw.SizedBox();
+  final lines = totalLines(job, l).where((e) => !e.$3).toList();
+  return pw.Align(
+    alignment: pw.Alignment.centerRight,
+    child: pw.SizedBox(
+      width: 260,
+      child: pw.Column(
+        children: lines
+            .map((e) => pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(vertical: 1.5),
+                  child: pw.Row(children: [
+                    pw.Expanded(child: pw.Text(e.$1, style: pw.TextStyle(color: _grey))),
+                    pw.Text(formatMoney(e.$2, s)),
+                  ]),
+                ))
+            .toList(),
+      ),
+    ),
   );
 }
 
@@ -167,6 +191,8 @@ Future<void> shareQuotePdf({required AppStore store, required Job job, required 
         pw.SizedBox(height: 12),
         _itemsTable(job, s, l),
         pw.SizedBox(height: 10),
+        _breakdown(job, s, l),
+        pw.SizedBox(height: 6),
         _totalBox('${l.t('total')}: ${formatMoney(job.total, s)}'),
         ..._paymentInfo(s, l),
         pw.SizedBox(height: 24),
@@ -249,6 +275,8 @@ Future<void> shareJobReportPdf({
         pw.SizedBox(height: 12),
         _itemsTable(job, s, l),
         pw.SizedBox(height: 10),
+        _breakdown(job, s, l),
+        pw.SizedBox(height: 6),
         _totalBox('${l.t('total')}: ${m(job.total)}   •   ${l.t('paid')}: ${m(job.paid)}   •   ${l.t('balance')}: ${m(job.balance)}'),
         if (job.payments.isNotEmpty) ...[
           pw.SizedBox(height: 16),

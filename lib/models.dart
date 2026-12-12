@@ -39,23 +39,28 @@ class Customer {
       );
 }
 
+/// Malzeme birimleri (kod). Ekranda l10n 'unit_<kod>' ile gösterilir.
+const materialUnits = ['pcs', 'm', 'm2', 'm3', 'kg', 'lt', 'pack', 'bag', 'roll', 'set', 'hour'];
+
 class MaterialItem {
   String name;
   double qty;
   double unitPrice;
+  String unit;
 
-  MaterialItem({required this.name, this.qty = 1, this.unitPrice = 0});
+  MaterialItem({required this.name, this.qty = 1, this.unitPrice = 0, this.unit = 'pcs'});
 
   double get total => qty * unitPrice;
 
-  MaterialItem copy() => MaterialItem(name: name, qty: qty, unitPrice: unitPrice);
+  MaterialItem copy() => MaterialItem(name: name, qty: qty, unitPrice: unitPrice, unit: unit);
 
-  Map<String, dynamic> toJson() => {'name': name, 'qty': qty, 'unitPrice': unitPrice};
+  Map<String, dynamic> toJson() => {'name': name, 'qty': qty, 'unitPrice': unitPrice, 'unit': unit};
 
   factory MaterialItem.fromJson(Map<String, dynamic> j) => MaterialItem(
         name: j['name'] as String? ?? '',
         qty: _toDouble(j['qty']),
         unitPrice: _toDouble(j['unitPrice']),
+        unit: j['unit'] as String? ?? 'pcs',
       );
 }
 
@@ -97,6 +102,11 @@ class Job {
   List<Payment> payments;
   List<String> beforePhotos; // dosya adları (photos/ klasöründe)
   List<String> afterPhotos;
+  double discount; // tutar olarak iskonto
+  double vatRate; // 0, 1, 10, 20 (%)
+  bool vatIncluded; // fiyatlar KDV dahil mi
+  DateTime? maintenanceDue; // periyodik bakım tarihi
+  int maintenanceMonths; // tekrar aralığı (ay), 0 = tek seferlik
 
   Job({
     required this.id,
@@ -113,13 +123,30 @@ class Job {
     List<Payment>? payments,
     List<String>? beforePhotos,
     List<String>? afterPhotos,
+    this.discount = 0,
+    this.vatRate = 0,
+    this.vatIncluded = true,
+    this.maintenanceDue,
+    this.maintenanceMonths = 0,
   })  : materials = materials ?? [],
         payments = payments ?? [],
         beforePhotos = beforePhotos ?? [],
         afterPhotos = afterPhotos ?? [];
 
   double get materialsTotal => materials.fold(0.0, (s, m) => s + m.total);
-  double get total => materialsTotal + laborCost;
+  /// Malzeme + işçilik (iskonto ve KDV öncesi).
+  double get subtotal => materialsTotal + laborCost;
+  double get afterDiscount => (subtotal - discount).clamp(0, double.infinity).toDouble();
+
+  /// KDV tutarı (dahilse toplamın içindeki pay, hariçse eklenen).
+  double get vatAmount {
+    if (vatRate <= 0) return 0;
+    final r = vatRate / 100;
+    return vatIncluded ? afterDiscount - afterDiscount / (1 + r) : afterDiscount * r;
+  }
+
+  /// Müşterinin ödeyeceği genel toplam.
+  double get total => vatIncluded || vatRate <= 0 ? afterDiscount : afterDiscount + vatAmount;
   double get paid => payments.fold(0.0, (s, p) => s + p.amount);
   double get balance => total - paid;
   bool get hasDebt => status != JobStatus.quote && balance > 0.009;
@@ -139,6 +166,11 @@ class Job {
         'payments': payments.map((p) => p.toJson()).toList(),
         'beforePhotos': beforePhotos,
         'afterPhotos': afterPhotos,
+        'discount': discount,
+        'vatRate': vatRate,
+        'vatIncluded': vatIncluded,
+        'maintenanceDue': maintenanceDue?.toIso8601String(),
+        'maintenanceMonths': maintenanceMonths,
       };
 
   factory Job.fromJson(Map<String, dynamic> j) => Job(
@@ -160,6 +192,11 @@ class Job {
             .toList(),
         beforePhotos: ((j['beforePhotos'] as List?) ?? []).map((e) => e.toString()).toList(),
         afterPhotos: ((j['afterPhotos'] as List?) ?? []).map((e) => e.toString()).toList(),
+        discount: _toDouble(j['discount']),
+        vatRate: _toDouble(j['vatRate']),
+        vatIncluded: j['vatIncluded'] as bool? ?? true,
+        maintenanceDue: j['maintenanceDue'] == null ? null : DateTime.tryParse(j['maintenanceDue'] as String),
+        maintenanceMonths: (j['maintenanceMonths'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -176,6 +213,8 @@ class AppSettings {
   bool notificationsEnabled;
   bool hasLogo;
   DateTime? trialStart; // tanıtım dönemi ücretsiz Pro başlangıcı
+  double defaultVatRate;
+  bool defaultVatIncluded;
 
   AppSettings({
     this.businessName = '',
@@ -190,6 +229,8 @@ class AppSettings {
     this.notificationsEnabled = true,
     this.hasLogo = false,
     this.trialStart,
+    this.defaultVatRate = 0,
+    this.defaultVatIncluded = true,
   });
 
   Map<String, dynamic> toJson() => {
@@ -205,6 +246,8 @@ class AppSettings {
         'notificationsEnabled': notificationsEnabled,
         'hasLogo': hasLogo,
         'trialStart': trialStart?.toIso8601String(),
+        'defaultVatRate': defaultVatRate,
+        'defaultVatIncluded': defaultVatIncluded,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -220,6 +263,8 @@ class AppSettings {
         notificationsEnabled: j['notificationsEnabled'] as bool? ?? true,
         hasLogo: j['hasLogo'] as bool? ?? false,
         trialStart: j['trialStart'] == null ? null : DateTime.tryParse(j['trialStart'] as String),
+        defaultVatRate: _toDouble(j['defaultVatRate']),
+        defaultVatIncluded: j['defaultVatIncluded'] as bool? ?? true,
       );
 }
 
@@ -229,14 +274,17 @@ class CatalogItem {
   String name;
   double unitPrice;
 
-  CatalogItem({required this.id, required this.name, this.unitPrice = 0});
+  String unit;
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'unitPrice': unitPrice};
+  CatalogItem({required this.id, required this.name, this.unitPrice = 0, this.unit = 'pcs'});
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'unitPrice': unitPrice, 'unit': unit};
 
   factory CatalogItem.fromJson(Map<String, dynamic> j) => CatalogItem(
         id: j['id'] as String,
         name: j['name'] as String? ?? '',
         unitPrice: _toDouble(j['unitPrice']),
+        unit: j['unit'] as String? ?? 'pcs',
       );
 }
 

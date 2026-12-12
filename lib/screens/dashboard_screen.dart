@@ -25,6 +25,8 @@ class DashboardScreen extends StatelessWidget {
         context, MaterialPageRoute(builder: (_) => JobsScreen(initialFilter: f, title: title)));
     final debtors = store.jobs.where((j) => j.hasDebt).toList()
       ..sort((a, b) => b.balance.compareTo(a.balance));
+    final today = store.jobsOnDay(DateTime.now());
+    final maint = store.maintenanceDueSoon();
 
     return Scaffold(
       appBar: AppBar(
@@ -40,6 +42,23 @@ class DashboardScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          // ---- Bugünün işleri ----
+          SectionTitle(
+            l.t('todayJobs'),
+            trailing: Text(formatDate(DateTime.now(), s.languageCode), style: Theme.of(context).textTheme.bodySmall),
+          ),
+          if (today.isEmpty)
+            Card(
+              child: ListTile(
+                leading: const IconBadge(Icons.event_available, AppColors.blue),
+                title: Text(l.t('noJobsToday')),
+                trailing: const Icon(Icons.add),
+                onTap: () => openNewJob(context, date: DateTime.now()),
+              ),
+            )
+          else
+            ...today.map((j) => TodayJobCard(job: j)),
+          const SizedBox(height: 8),
           Row(children: [
             Expanded(child: StatCard(label: l.t('monthIncome'), value: formatMoney(store.incomeThisMonth, s), icon: Icons.payments, color: Colors.green.shade700,
                 gradient: AppColors.gGreen,
@@ -85,6 +104,28 @@ class DashboardScreen extends StatelessWidget {
                 trailing: TextButton.icon(onPressed: () => showProDialog(context), icon: const Icon(Icons.workspace_premium, size: 18), label: Text(l.t('goPro'))),
               ),
             ),
+          // ---- Bakımı yaklaşanlar ----
+          if (maint.isNotEmpty) ...[
+            SectionTitle(l.t('maintSoon')),
+            ...maint.map((j) {
+              final c = store.customerById(j.customerId);
+              final overdue = j.maintenanceDue!.isBefore(DateTime.now());
+              return Card(
+                child: ListTile(
+                  leading: const IconBadge(Icons.event_repeat, AppColors.teal),
+                  title: Text(c?.name ?? j.title),
+                  subtitle: Text('${j.title} • ${maintenanceDueText(l, j.maintenanceDue!)}',
+                      style: overdue ? TextStyle(color: Colors.red.shade400) : null),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: j.id))),
+                  trailing: IconButton(
+                    tooltip: l.t('sendReminder'),
+                    icon: const Icon(Icons.send, color: AppColors.green),
+                    onPressed: () => sendMaintenanceReminder(context, j),
+                  ),
+                ),
+              );
+            }),
+          ],
           SectionTitle(l.t('awaitingPayment')),
           if (debtors.isEmpty)
             Padding(padding: const EdgeInsets.all(16), child: Text(l.t('noDebtors')))
@@ -113,6 +154,88 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 16),
           const CyberCredit(),
         ],
+      ),
+    );
+  }
+}
+
+/// Ana sayfadaki bugünün işi: saat, müşteri, adres ve hızlı eylemler.
+class TodayJobCard extends StatelessWidget {
+  final Job job;
+  const TodayJobCard({super.key, required this.job});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.read<AppStore>();
+    final l = context.l;
+    final theme = Theme.of(context);
+    final c = store.customerById(job.customerId);
+    final d = job.scheduledDate!;
+    final address = job.address.isNotEmpty ? job.address : (c?.address ?? '');
+
+    Widget action(IconData icon, String label, Color color, VoidCallback? onTap) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: color,
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              onPressed: onTap,
+              icon: Icon(icon, size: 18),
+              label: FittedBox(child: Text(label)),
+            ),
+          ),
+        );
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: job.id))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(8)),
+                    child: Text(hasTime(d) ? formatTime(d) : '—',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(job.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                        if (c != null) Text(c.name, style: theme.textTheme.bodyMedium),
+                        if (address.isNotEmpty)
+                          Text(address, style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                  StatusChip(job.status),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  action(Icons.call, l.t('call'), AppColors.blue,
+                      (c?.phone ?? '').isEmpty ? null : () => callCustomer(context, c!.phone)),
+                  action(Icons.directions, l.t('directions'), AppColors.teal,
+                      address.isEmpty ? null : () => openAddress(context, address)),
+                  action(Icons.directions_car, l.t('onMyWay'), AppColors.green, () => sendOnMyWay(context, job)),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

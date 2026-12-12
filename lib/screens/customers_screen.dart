@@ -233,7 +233,17 @@ class CustomerDetailScreen extends StatelessWidget {
                 ],
               ),
             ),
-          if (c.address.isNotEmpty) ListTile(leading: const Icon(Icons.place), title: Text(c.address)),
+          if (c.address.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.place),
+              title: Text(c.address),
+              onTap: () => openAddress(context, c.address),
+              trailing: IconButton(
+                tooltip: l.t('directions'),
+                icon: const Icon(Icons.directions, color: AppColors.blue),
+                onPressed: () => openAddress(context, c.address),
+              ),
+            ),
           if (c.note.isNotEmpty) ListTile(leading: const Icon(Icons.notes), title: Text(c.note)),
           if (bal > 0.009)
             ListTile(

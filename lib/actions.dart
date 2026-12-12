@@ -42,8 +42,17 @@ String buildQuoteMessage(Job job, Customer? c, AppSettings s, L10n l) {
   for (final m in job.materials) {
     lines.write(l.t('quoteLine', {
       'name': m.name,
-      'qty': formatQty(m.qty),
+      'qty': qtyWithUnit(l, m.qty, m.unit),
       'total': formatMoney(m.total, s),
+    }));
+  }
+  final extra = StringBuffer();
+  if (job.discount > 0) extra.write(l.t('quoteDiscountLine', {'amount': formatMoney(job.discount, s)}));
+  if (job.vatRate > 0) {
+    extra.write(l.t('quoteVatLine', {
+      'rate': formatQty(job.vatRate),
+      'amount': formatMoney(job.vatAmount, s),
+      'inc': job.vatIncluded ? ' ${l.t('vatIncludedNote')}' : '',
     }));
   }
   return l.t('quoteMsg', {
@@ -51,6 +60,7 @@ String buildQuoteMessage(Job job, Customer? c, AppSettings s, L10n l) {
     'title': job.title,
     'lines': lines.toString(),
     'labor': formatMoney(job.laborCost, s),
+    'extra': extra.toString(),
     'total': formatMoney(job.total, s),
     'days': '${s.quoteValidityDays}',
     'ibanLine': _ibanLine(s, l),
@@ -147,4 +157,89 @@ Future<void> callCustomer(BuildContext context, String phone) async {
   final l = context.l;
   final ok = await callPhone(phone);
   if (!ok && context.mounted) showSnack(context, l.t('callFailed'));
+}
+
+Future<void> openAddress(BuildContext context, String address) async {
+  final l = context.l;
+  final ok = await openMaps(address);
+  if (!ok && context.mounted) showSnack(context, l.t('mapsFailed'));
+}
+
+Future<void> sendOnMyWay(BuildContext context, Job job) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  final c = store.customerById(job.customerId);
+  final msg = l.t('onMyWayMsg', {
+    'customer': c?.name ?? l.t('customerFallback'),
+    'title': job.title,
+    'signature': _signature(store.settings),
+  }).trim();
+  final ok = await openWhatsApp(c?.phone ?? '', msg);
+  if (!ok && context.mounted) showSnack(context, l.t('waFailed'));
+}
+
+Future<void> sendMaintenanceReminder(BuildContext context, Job job) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  final c = store.customerById(job.customerId);
+  final msg = l.t('maintMsg', {
+    'customer': c?.name ?? l.t('customerFallback'),
+    'title': job.title,
+    'signature': _signature(store.settings),
+  }).trim();
+  final ok = await openWhatsApp(c?.phone ?? '', msg);
+  if (!ok && context.mounted) showSnack(context, l.t('waFailed'));
+}
+
+/// Bakım hatırlatması için süre seçtirir (6 ay / 1 yıl / 2 yıl / tarih).
+Future<void> pickMaintenance(BuildContext context, Job job) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  final base = job.scheduledDate ?? DateTime.now();
+  final choice = await showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: Text(l.t('maintenanceSet'), style: const TextStyle(fontWeight: FontWeight.w600)), subtitle: Text(l.t('maintHint'))),
+          for (final m in [6, 12, 24])
+            ListTile(
+              leading: const Icon(Icons.autorenew),
+              title: Text(l.t('maint$m')),
+              subtitle: Text(l.t('maintRepeat', {'months': '$m'})),
+              onTap: () => Navigator.pop(ctx, m),
+            ),
+          ListTile(
+            leading: const Icon(Icons.event),
+            title: Text(l.t('maintCustom')),
+            subtitle: Text(l.t('maintOnce')),
+            onTap: () => Navigator.pop(ctx, -1),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  if (choice > 0) {
+    store.setMaintenance(job, DateTime(base.year, base.month + choice, base.day, 10), months: choice);
+  } else {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now().add(const Duration(days: 180)),
+      firstDate: DateTime.now(),
+      lastDate: DateTime(2100),
+    );
+    if (d != null) store.setMaintenance(job, DateTime(d.year, d.month, d.day, 10));
+  }
+}
+
+/// "12 gün kaldı", "Bugün", "5 gün geçti"
+String maintenanceDueText(L10n l, DateTime due) {
+  final now = DateTime.now();
+  final days = DateTime(due.year, due.month, due.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  if (days == 0) return l.t('maintToday');
+  if (days < 0) return l.t('maintOverdue', {'days': '${-days}'});
+  return l.t('maintInDays', {'days': '$days'});
 }

@@ -47,6 +47,10 @@ AppStore _seed({bool dark = false}) {
 
   store.jobs.addAll([
     Job(
+      id: 'j6', no: 6, title: 'Musluk tamiri', customerId: 'c4', createdAt: day(-1),
+      scheduledDate: day(0, 9, 30), status: JobStatus.inProgress, laborCost: 600, address: 'Maltepe, İstanbul',
+    ),
+    Job(
       id: 'j5', no: 5, title: 'Petek temizliği', customerId: 'c2', createdAt: day(-1),
       scheduledDate: day(2, 11), status: JobStatus.quote, laborCost: 1200,
       materials: [MaterialItem(name: 'Petek temizleme kimyasalı', qty: 2, unitPrice: 350)],
@@ -59,7 +63,7 @@ AppStore _seed({bool dark = false}) {
     Job(
       id: 'j2', no: 2, title: 'Kombi bağlantısı', customerId: 'c2', createdAt: day(-3),
       scheduledDate: day(0, 14, 30), status: JobStatus.inProgress, laborCost: 1800, address: 'Ataşehir, İstanbul',
-      materials: [MaterialItem(name: 'Kombi vanası', qty: 4, unitPrice: 220), MaterialItem(name: 'Esnek hortum', qty: 2, unitPrice: 160)],
+      materials: [MaterialItem(name: 'Kombi vanası', qty: 4, unitPrice: 220), MaterialItem(name: 'Esnek hortum', qty: 2, unitPrice: 160, unit: 'm')],
       payments: [Payment(id: 'p2', amount: 1000, date: day(-1), note: 'Kapora')],
     ),
     Job(
@@ -67,10 +71,15 @@ AppStore _seed({bool dark = false}) {
       scheduledDate: day(-2, 10), status: JobStatus.done, laborCost: 4500, address: 'Kadıköy, İstanbul',
       description: 'Eski boruların sökülmesi, yeni PPR hat ve ankastre batarya montajı.',
       materials: [
-        MaterialItem(name: 'PPR boru 20 mm', qty: 12, unitPrice: 85),
+        MaterialItem(name: 'PPR boru 20 mm', qty: 12, unitPrice: 85, unit: 'm'),
         MaterialItem(name: 'Ankastre batarya', qty: 1, unitPrice: 2400),
         MaterialItem(name: 'Sifon', qty: 2, unitPrice: 180),
       ],
+      discount: 280,
+      vatRate: 20,
+      vatIncluded: true,
+      maintenanceDue: day(10, 10),
+      maintenanceMonths: 12,
       payments: [Payment(id: 'p1', amount: 2500, date: day(-2), note: 'Nakit')],
     ),
     Job(
@@ -81,6 +90,7 @@ AppStore _seed({bool dark = false}) {
     Job(
       id: 'j0', no: 0, title: 'Klozet montajı', customerId: 'c3', createdAt: day(-45),
       scheduledDate: day(-45, 10), status: JobStatus.done, laborCost: 2800,
+      maintenanceDue: day(-3, 10), maintenanceMonths: 6,
       payments: [Payment(id: 'p0', amount: 2800, date: day(-44)), Payment(id: 'p00', amount: 5200, date: day(-75))],
     ),
   ]);

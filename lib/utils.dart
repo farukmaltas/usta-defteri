@@ -65,6 +65,15 @@ Future<bool> openWhatsApp(String phone, String text) async {
   }
 }
 
+Future<bool> openMaps(String address) async {
+  final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(address)}');
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<bool> callPhone(String phone) async {
   try {
     return await launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(' ', '')));
