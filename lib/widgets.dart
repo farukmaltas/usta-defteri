@@ -252,10 +252,10 @@ class DarkBackdrop extends StatelessWidget {
 
   static const _glows = [
     // (merkez x, merkez y, yarıçap, renk)
-    (0.0, -1.35, 1.35, Color(0x8C1C3D66)),
-    (-0.75, -1.05, 0.85, Color(0x662B5C94)),
-    (0.8, -0.95, 0.75, Color(0x5524507F)),
-    (0.1, -0.7, 0.6, Color(0x2E3B6EA8)),
+    (0.0, -1.3, 1.45, Color(0xCC1D4373)),
+    (-0.8, -1.0, 0.95, Color(0x993468A8)),
+    (0.85, -0.9, 0.85, Color(0x88295A92)),
+    (0.05, -0.55, 0.7, Color(0x44406FB0)),
   ];
 
   @override
