@@ -89,14 +89,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: StatCard(label: l.t('income'), value: formatMoney(income, s), icon: Icons.trending_up, color: incomeColor)),
-            Expanded(child: StatCard(label: l.t('expense'), value: formatMoney(expense, s), icon: Icons.trending_down, color: expenseColor)),
+            Expanded(child: StatCard(label: l.t('income'), value: formatMoney(income, s), icon: Icons.trending_up, color: incomeColor, gradient: AppColors.gGreen)),
+            Expanded(child: StatCard(label: l.t('expense'), value: formatMoney(expense, s), icon: Icons.trending_down, color: expenseColor, gradient: AppColors.gPurplePink)),
           ]),
           StatCard(
             label: l.t('netProfit'),
             value: formatMoney(net, s),
             icon: Icons.account_balance,
             color: net >= 0 ? incomeColor : expenseColor,
+            gradient: AppColors.gBlue,
           ),
           SectionTitle(l.t('last6Months')),
           Card(

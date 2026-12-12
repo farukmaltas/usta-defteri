@@ -40,10 +40,61 @@ class StatCard extends StatelessWidget {
   final IconData icon;
   final Color? color;
   final VoidCallback? onTap;
-  const StatCard({super.key, required this.label, required this.value, required this.icon, this.color, this.onTap});
+  /// Verilirse kart renk geçişli dolgu ile çizilir (beyaz yazı, sağda büyük ikon).
+  final List<Color>? gradient;
+  const StatCard({super.key, required this.label, required this.value, required this.icon, this.color, this.onTap, this.gradient});
+
+  Widget _gradientCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: gradient!),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w500)),
+                        const SizedBox(height: 10),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(value,
+                              style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 30),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (gradient != null) return _gradientCard(context);
     final theme = Theme.of(context);
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -165,6 +216,14 @@ class AppColors {
   static const purple = Color(0xFF6A4FB3);
   static const red = Color(0xFFD64545);
   static const blue = Color(0xFF2F6FD6);
+
+  // Özet kartları için renk geçişleri
+  static const gBlue = [Color(0xFF0D47A1), Color(0xFF1E88E5)];
+  static const gPurplePink = [Color(0xFF7B3F8F), Color(0xFFEF5A6F)];
+  static const gGreen = [Color(0xFF137A3A), Color(0xFF34C96A)];
+  static const gIndigo = [Color(0xFF5B6EE1), Color(0xFF7B4BC4)];
+  static const gGreenGold = [Color(0xFF1E5A3C), Color(0xFFD4B93A)];
+  static const gViolet = [Color(0xFFB53BD6), Color(0xFF8446C2)];
 }
 
 /// Lacivert üst çubuktaki yazılı butonlar için beyaz stil.
