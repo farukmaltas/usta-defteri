@@ -6,7 +6,7 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'ai_assist.dart' show geminiModel;
+import 'ai_assist.dart' show geminiChatModel;
 
 /// Usta Asistanı: Gemini ile çok turlu sohbet (fotoğraf destekli).
 class ChatMessage {
@@ -162,13 +162,12 @@ Stream<String> askAssistant({
   required Future<List<int>?> Function(String imageName) readImage,
 }) async* {
   final model = FirebaseAI.googleAI().generativeModel(
-    model: geminiModel,
+    model: geminiChatModel,
     systemInstruction: Content.system(systemPrompt),
     // Uzun "düşünme" ilk cevabı geciktiriyordu: düşük düşünme seviyesi + cevap uzunluğu sınırı
     generationConfig: GenerationConfig(
       temperature: 0.4,
       maxOutputTokens: 1500,
-      thinkingConfig: ThinkingConfig.withThinkingLevel(ThinkingLevel.low),
     ),
   );
   final msgs = convo.messages.where((m) => m.text.trim().isNotEmpty || m.image != null).toList();

@@ -255,6 +255,7 @@ class AppSettings {
   bool lockEnabled; // uygulama kilidi açık mı
   String pinHash; // SHA-256(tuz + PIN)
   bool lockBiometric; // parmak izi / yüz ile açma
+  int lockTimeoutMin; // arka planda kaç dakika sonra kilitlensin (0 = hemen)
   String aiQuotaDay; // yyyy-mm-dd
   int aiQuotaCount;
   bool driveEnabled; // günlük otomatik Drive yedeği
@@ -280,6 +281,7 @@ class AppSettings {
     this.lockEnabled = false,
     this.pinHash = '',
     this.lockBiometric = true,
+    this.lockTimeoutMin = 5,
     this.aiQuotaDay = '',
     this.aiQuotaCount = 0,
     this.driveEnabled = false,
@@ -306,6 +308,7 @@ class AppSettings {
         'lockEnabled': lockEnabled,
         'pinHash': pinHash,
         'lockBiometric': lockBiometric,
+        'lockTimeoutMin': lockTimeoutMin,
         'aiQuotaDay': aiQuotaDay,
         'aiQuotaCount': aiQuotaCount,
         'driveEnabled': driveEnabled,
@@ -332,6 +335,7 @@ class AppSettings {
         lockEnabled: j['lockEnabled'] as bool? ?? false,
         pinHash: j['pinHash'] as String? ?? '',
         lockBiometric: j['lockBiometric'] as bool? ?? true,
+        lockTimeoutMin: (j['lockTimeoutMin'] as num?)?.toInt() ?? 5,
         aiQuotaDay: j['aiQuotaDay'] as String? ?? '',
         aiQuotaCount: (j['aiQuotaCount'] as num?)?.toInt() ?? 0,
         driveEnabled: j['driveEnabled'] as bool? ?? false,

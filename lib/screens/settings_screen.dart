@@ -149,6 +149,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             ListTile(
               contentPadding: const EdgeInsets.only(left: 56),
+              title: Text(l.t('lockAfter')),
+              trailing: DropdownButton<int>(
+                value: s.lockTimeoutMin,
+                underline: const SizedBox(),
+                items: [0, 1, 5, 15, 30]
+                    .map((m) => DropdownMenuItem(value: m, child: Text(m == 0 ? l.t('lockNow') : l.t('lockMin', {'n': '$m'}))))
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  s.lockTimeoutMin = v;
+                  store.saveSettings();
+                },
+              ),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 56),
               title: Text(l.t('changePin')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => setupPin(context),

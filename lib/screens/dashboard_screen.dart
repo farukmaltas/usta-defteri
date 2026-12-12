@@ -69,23 +69,6 @@ class DashboardScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          // ---- Bugünün işleri ----
-          SectionTitle(
-            l.t('todayJobs'),
-            trailing: Text(formatDate(DateTime.now(), s.languageCode), style: Theme.of(context).textTheme.bodySmall),
-          ),
-          if (today.isEmpty)
-            Card(
-              child: ListTile(
-                leading: const IconBadge(Icons.event_available, AppColors.blue),
-                title: Text(l.t('noJobsToday')),
-                trailing: const Icon(Icons.add),
-                onTap: () => openNewJob(context, date: DateTime.now()),
-              ),
-            )
-          else
-            ...today.map((j) => TodayJobCard(job: j)),
-          const SizedBox(height: 8),
           // ---- Usta Asistanı ----
           Padding(
             padding: const EdgeInsets.all(4),
@@ -147,6 +130,24 @@ class DashboardScreen extends StatelessWidget {
                 gradient: AppColors.gViolet,
                 onTap: () => openJobs(JobFilter.quote, l.t('pendingQuotes')))),
           ]),
+          const SizedBox(height: 8),
+          // ---- Bugünün işleri ----
+          SectionTitle(
+            l.t('todayJobs'),
+            trailing: Text(formatDate(DateTime.now(), s.languageCode), style: Theme.of(context).textTheme.bodySmall),
+          ),
+          if (today.isEmpty)
+            Card(
+              child: ListTile(
+                leading: const IconBadge(Icons.event_available, AppColors.blue),
+                title: Text(l.t('noJobsToday')),
+                trailing: const Icon(Icons.add),
+                onTap: () => openNewJob(context, date: DateTime.now()),
+              ),
+            )
+          else
+            ...today.map((j) => TodayJobCard(job: j)),
+          const SizedBox(height: 8),
           // ---- Akıllı özet ----
           Card(
             clipBehavior: Clip.antiAlias,

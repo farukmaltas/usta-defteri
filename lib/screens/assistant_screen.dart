@@ -421,7 +421,13 @@ class _Bubble extends StatelessWidget {
               Row(mainAxisSize: MainAxisSize.min, children: [
                 const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                 const SizedBox(width: 8),
-                Text(l.t('asstThinking'), style: TextStyle(color: fg)),
+                StreamBuilder<int>(
+                  stream: Stream.periodic(const Duration(seconds: 1), (i) => i + 1),
+                  builder: (_, snap) => Text(
+                    snap.hasData ? '${l.t('asstThinking')} ${snap.data} sn' : l.t('asstThinking'),
+                    style: TextStyle(color: fg),
+                  ),
+                ),
               ])
             else if (msg.text.isNotEmpty)
               mine ? Text(msg.text, style: TextStyle(color: fg)) : RichAnswer(msg.text, color: fg),

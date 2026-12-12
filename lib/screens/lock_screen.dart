@@ -15,10 +15,16 @@ const _salt = 'usta-defteri::';
 
 String hashPin(String pin) => sha256.convert(utf8.encode('$_salt$pin')).toString();
 
-/// Kilit açıksa uygulama açılışında ve 1 dakikadan uzun arka planda kaldıktan sonra kilit ekranı gösterir.
+/// Uygulamanın ÜSTÜNE kilit katmanı koyar (MaterialApp.builder içinde kullanılır).
+/// Alttaki uygulama hiç kapatılmaz: açık ekran, yazılan metin, sohbet olduğu gibi kalır.
+/// Kilit; açılışta ve ayarlardaki süreden uzun arka planda kalınca devreye girer.
+/// Parmak izi penceresi ve kısa uygulama geçişleri kilidi tetiklemez.
 class LockGate extends StatefulWidget {
   final Widget child;
   const LockGate({super.key, required this.child});
+
+  /// Kamera, dosya seçici, Google hesabı gibi dış ekranlar açılırken çağrılabilir.
+  static bool suspended = false;
 
   @override
   State<LockGate> createState() => _LockGateState();
@@ -27,6 +33,7 @@ class LockGate extends StatefulWidget {
 class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   bool _locked = true;
   DateTime? _pausedAt;
+  int _lockId = 0;
 
   @override
   void initState() {
@@ -42,12 +49,20 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
-      _pausedAt = DateTime.now();
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_locked || LockScreen.authenticating || LockGate.suspended) return;
+      _pausedAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       final p = _pausedAt;
-      if (p != null && DateTime.now().difference(p) > const Duration(minutes: 1)) {
-        setState(() => _locked = true);
+      _pausedAt = null;
+      if (_locked || p == null) return;
+      final s = context.read<AppStore>().settings;
+      final away = DateTime.now().difference(p);
+      if (away >= Duration(minutes: s.lockTimeoutMin) && (s.lockTimeoutMin > 0 || away > const Duration(seconds: 3))) {
+        setState(() {
+          _locked = true;
+          _lockId++;
+        });
       }
     }
   }
@@ -55,8 +70,22 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppStore>().settings;
-    if (!s.lockEnabled || s.pinHash.isEmpty || !_locked) return widget.child;
-    return LockScreen(onUnlocked: () => setState(() => _locked = false));
+    final show = s.lockEnabled && s.pinHash.isNotEmpty && _locked;
+    return Stack(
+      children: [
+        // Kilitliyken alttaki ekran erişilemez ve ekran okuyucuya kapalı
+        ExcludeSemantics(excluding: show, child: AbsorbPointer(absorbing: show, child: widget.child)),
+        if (show)
+          Positioned.fill(
+            child: Overlay(
+              key: ValueKey(_lockId),
+              initialEntries: [
+                OverlayEntry(builder: (_) => LockScreen(onUnlocked: () => setState(() => _locked = false))),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -64,23 +93,44 @@ class LockScreen extends StatefulWidget {
   final VoidCallback onUnlocked;
   const LockScreen({super.key, required this.onUnlocked});
 
+  /// Parmak izi penceresi açıkken uygulama "arka plana geçti" sayılmasın.
+  static bool authenticating = false;
+
   @override
   State<LockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends State<LockScreen> {
+class _LockScreenState extends State<LockScreen> with WidgetsBindingObserver {
   String _pin = '';
   bool _error = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _biometric());
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Kilit ekranı açıkken uygulamaya geri dönülünce parmak izini yeniden sor
+    if (state == AppLifecycleState.resumed && !LockScreen.authenticating) {
+      Future.delayed(const Duration(milliseconds: 300), _biometric);
+    }
+  }
+
   Future<void> _biometric() async {
+    if (!mounted || LockScreen.authenticating) return;
     final store = context.read<AppStore>();
     if (!store.settings.lockBiometric) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    LockScreen.authenticating = true;
     try {
       final auth = LocalAuthentication();
       final can = await auth.canCheckBiometrics || await auth.isDeviceSupported();
@@ -89,6 +139,9 @@ class _LockScreenState extends State<LockScreen> {
       if (ok && mounted) widget.onUnlocked();
     } catch (_) {
       // Parmak izi yoksa ya da iptal edildiyse PIN ile devam edilir.
+    } finally {
+      // Pencere kapanırken gelen "devam" olayını yok saymak için kısa bekleme
+      Future.delayed(const Duration(milliseconds: 800), () => LockScreen.authenticating = false);
     }
   }
 

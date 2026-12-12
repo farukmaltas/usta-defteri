@@ -7,6 +7,9 @@ import 'package:firebase_ai/firebase_ai.dart';
 /// Sonuç her zaman ÖNERİDİR; usta onaylar veya düzeltir.
 const geminiModel = 'gemini-3.8-flash';
 
+/// Sohbet için düşük gecikmeli model (cevap birkaç saniyede başlar)
+const geminiChatModel = 'gemini-3.5-flash-lite';
+
 class AiMaterial {
   String name;
   double qty;

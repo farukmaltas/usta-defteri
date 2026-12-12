@@ -49,7 +49,9 @@ class UstaApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const LockGate(child: HomeShell()),
+      // Kilit, tüm sayfaların üstünde durur; uygulama arkada açık kalır
+      builder: (context, child) => LockGate(child: child ?? const SizedBox()),
+      home: const HomeShell(),
     );
   }
 
