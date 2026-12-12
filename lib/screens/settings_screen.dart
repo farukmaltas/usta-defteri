@@ -9,6 +9,7 @@ import '../l10n.dart';
 import '../store.dart';
 import '../notifications.dart';
 import '../widgets.dart';
+import 'business_screen.dart';
 import 'catalog_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -19,48 +20,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final TextEditingController _business;
-  late final TextEditingController _owner;
-  late final TextEditingController _phone;
-  late final TextEditingController _iban;
-  late final TextEditingController _currency;
-  late final TextEditingController _validity;
-
-  @override
-  void initState() {
-    super.initState();
-    final s = context.read<AppStore>().settings;
-    _business = TextEditingController(text: s.businessName);
-    _owner = TextEditingController(text: s.ownerName);
-    _phone = TextEditingController(text: s.phone);
-    _iban = TextEditingController(text: s.iban);
-    _currency = TextEditingController(text: s.currencySymbol);
-    _validity = TextEditingController(text: '${s.quoteValidityDays}');
-  }
-
-  @override
-  void dispose() {
-    for (final c in [_business, _owner, _phone, _iban, _currency, _validity]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  void _save() {
-    final store = context.read<AppStore>();
-    final s = store.settings;
-    s
-      ..businessName = _business.text.trim()
-      ..ownerName = _owner.text.trim()
-      ..phone = _phone.text.trim()
-      ..iban = _iban.text.trim()
-      ..currencySymbol = _currency.text.trim().isEmpty ? '₺' : _currency.text.trim()
-      ..quoteValidityDays = int.tryParse(_validity.text.trim()) ?? s.quoteValidityDays;
-    store.saveSettings();
-    FocusScope.of(context).unfocus();
-    showSnack(context, context.l.t('saved'));
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AppStore>();
@@ -68,47 +27,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final l = context.l;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l.t('navSettings')),
-        actions: [TextButton.icon(style: appBarButtonStyle(), onPressed: _save, icon: const Icon(Icons.save_outlined), label: Text(l.t('save'))), const SizedBox(width: 4)],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-            onPressed: _save,
-            icon: const Icon(Icons.save),
-            label: Text(l.t('save')),
-          ),
-        ),
-      ),
+      appBar: AppBar(title: Text(l.t('navSettings'))),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
         children: [
-          SectionTitle(l.t('settingsBusiness')),
-          Text(l.t('settingsBusinessHint'), style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 12),
-          TextField(controller: _business, decoration: InputDecoration(labelText: l.t('businessName'))),
-          const SizedBox(height: 12),
-          TextField(controller: _owner, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: l.t('ownerName'))),
-          const SizedBox(height: 12),
-          TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: l.t('phone'))),
-          const SizedBox(height: 12),
-          TextField(controller: _iban, textCapitalization: TextCapitalization.characters, decoration: InputDecoration(labelText: l.t('iban'))),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: TextField(controller: _currency, decoration: InputDecoration(labelText: l.t('currency')))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _validity,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: l.t('quoteValidity')),
-                ),
+          // ---- İşletme bilgileri (ayrı sayfa) ----
+          Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              leading: const IconBadge(Icons.storefront_outlined, AppColors.navy),
+              title: Text(l.t('settingsBusiness'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                s.businessName.isEmpty ? l.t('settingsBusinessHint') : [s.businessName, s.phone].where((e) => e.isNotEmpty).join(' • '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessInfoScreen())),
+            ),
           ),
           const Divider(height: 32),
           ListTile(

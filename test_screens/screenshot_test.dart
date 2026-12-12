@@ -157,4 +157,17 @@ void main() {
     await _pump(tester, _seed(dark: true));
     await _shot('07_koyu_tema');
   });
+
+  testWidgets('08 ayarlar', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Ayarlar'));
+    await _shot('08_ayarlar');
+  });
+
+  testWidgets('09 işletme bilgileri', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.text('İşletme bilgileri'));
+    await _shot('09_isletme_bilgileri');
+  });
 }

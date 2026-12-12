@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../actions.dart';
+import '../l10n.dart';
+import '../store.dart';
+import '../widgets.dart';
+
+/// Firma adı, usta adı, telefon, IBAN, para birimi ve teklif süresi.
+class BusinessInfoScreen extends StatefulWidget {
+  const BusinessInfoScreen({super.key});
+
+  @override
+  State<BusinessInfoScreen> createState() => _BusinessInfoScreenState();
+}
+
+class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
+  late final TextEditingController _business;
+  late final TextEditingController _owner;
+  late final TextEditingController _phone;
+  late final TextEditingController _iban;
+  late final TextEditingController _currency;
+  late final TextEditingController _validity;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<AppStore>().settings;
+    _business = TextEditingController(text: s.businessName);
+    _owner = TextEditingController(text: s.ownerName);
+    _phone = TextEditingController(text: s.phone);
+    _iban = TextEditingController(text: s.iban);
+    _currency = TextEditingController(text: s.currencySymbol);
+    _validity = TextEditingController(text: '${s.quoteValidityDays}');
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_business, _owner, _phone, _iban, _currency, _validity]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final store = context.read<AppStore>();
+    final s = store.settings;
+    s
+      ..businessName = _business.text.trim()
+      ..ownerName = _owner.text.trim()
+      ..phone = _phone.text.trim()
+      ..iban = _iban.text.trim()
+      ..currencySymbol = _currency.text.trim().isEmpty ? '₺' : _currency.text.trim()
+      ..quoteValidityDays = int.tryParse(_validity.text.trim()) ?? s.quoteValidityDays;
+    store.saveSettings();
+    showSnack(context, context.l.t('saved'));
+    Navigator.pop(context);
+  }
+
+  Widget _field(TextEditingController c, String label, IconData icon,
+          {TextInputType? keyboard, TextCapitalization caps = TextCapitalization.none}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: c,
+          keyboardType: keyboard,
+          textCapitalization: caps,
+          decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l.t('settingsBusiness')),
+        actions: [
+          TextButton.icon(
+            style: appBarButtonStyle(),
+            onPressed: _save,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(l.t('save')),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            onPressed: _save,
+            icon: const Icon(Icons.save),
+            label: Text(l.t('save')),
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(l.t('settingsBusinessHint'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          _field(_business, l.t('businessName'), Icons.storefront_outlined, caps: TextCapitalization.words),
+          _field(_owner, l.t('ownerName'), Icons.person_outline, caps: TextCapitalization.words),
+          _field(_phone, l.t('phone'), Icons.phone_outlined, keyboard: TextInputType.phone),
+          _field(_iban, l.t('iban'), Icons.account_balance_outlined, caps: TextCapitalization.characters),
+          Row(
+            children: [
+              Expanded(child: _field(_currency, l.t('currency'), Icons.currency_lira)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _field(_validity, l.t('quoteValidity'), Icons.timer_outlined, keyboard: TextInputType.number),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
