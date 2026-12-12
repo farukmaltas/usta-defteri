@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'cloud_sync.dart';
 import 'l10n.dart';
 import 'notifications.dart';
 import 'screens/home_shell.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
   await Reminders.init();
   store.addListener(() => Reminders.scheduleSoon(store));
   Reminders.scheduleSoon(store);
+  await CloudSync.instance.init(store); // internet olmasa da açılış engellenmez
   runApp(ChangeNotifierProvider<AppStore>.value(value: store, child: const UstaApp()));
 }
 

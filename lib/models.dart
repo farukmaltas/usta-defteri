@@ -255,6 +255,8 @@ class AppSettings {
   bool lockEnabled; // uygulama kilidi açık mı
   String pinHash; // SHA-256(tuz + PIN)
   bool lockBiometric; // parmak izi / yüz ile açma
+  String aiQuotaDay; // yyyy-mm-dd
+  int aiQuotaCount;
 
   AppSettings({
     this.businessName = '',
@@ -275,6 +277,8 @@ class AppSettings {
     this.lockEnabled = false,
     this.pinHash = '',
     this.lockBiometric = true,
+    this.aiQuotaDay = '',
+    this.aiQuotaCount = 0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -296,6 +300,8 @@ class AppSettings {
         'lockEnabled': lockEnabled,
         'pinHash': pinHash,
         'lockBiometric': lockBiometric,
+        'aiQuotaDay': aiQuotaDay,
+        'aiQuotaCount': aiQuotaCount,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -317,6 +323,8 @@ class AppSettings {
         lockEnabled: j['lockEnabled'] as bool? ?? false,
         pinHash: j['pinHash'] as String? ?? '',
         lockBiometric: j['lockBiometric'] as bool? ?? true,
+        aiQuotaDay: j['aiQuotaDay'] as String? ?? '',
+        aiQuotaCount: (j['aiQuotaCount'] as num?)?.toInt() ?? 0,
       );
 }
 

@@ -319,6 +319,87 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
+  /// Günlük yapay zekâ kullanım sınırı (maliyet kontrolü). Hakkı varsa sayar ve true döner.
+  bool useAiQuota(int limit) {
+    final d = DateTime.now();
+    final key = '${d.year}-${d.month}-${d.day}';
+    if (settings.aiQuotaDay != key) {
+      settings.aiQuotaDay = key;
+      settings.aiQuotaCount = 0;
+    }
+    if (settings.aiQuotaCount >= limit) return false;
+    settings.aiQuotaCount++;
+    _changed();
+    return true;
+  }
+
+  // ---------- Bulut eşitleme yardımcıları ----------
+  static const syncCollections = ['customers', 'jobs', 'expenses', 'catalog', 'workers', 'workerEntries'];
+
+  /// Bir koleksiyonun kayıtları: id → JSON.
+  Map<String, Map<String, dynamic>> collectionMap(String c) => switch (c) {
+        'customers' => {for (final x in customers) x.id: x.toJson()},
+        'jobs' => {for (final x in jobs) x.id: x.toJson()},
+        'expenses' => {for (final x in expenses) x.id: x.toJson()},
+        'catalog' => {for (final x in catalog) x.id: x.toJson()},
+        'workers' => {for (final x in workers) x.id: x.toJson()},
+        'workerEntries' => {for (final x in workerEntries) x.id: x.toJson()},
+        _ => const {},
+      };
+
+  /// Cihazlar arasında eşitlenen ayarlar (kilit, tema, dil gibi cihaza özel ayarlar hariç).
+  static const _sharedSettingKeys = [
+    'businessName', 'ownerName', 'phone', 'iban', 'currencySymbol', 'quoteValidityDays',
+    'defaultVatRate', 'defaultVatIncluded', 'reviewLink',
+  ];
+
+  Map<String, dynamic> sharedSettings() {
+    final all = settings.toJson();
+    return {for (final k in _sharedSettingKeys) k: all[k]};
+  }
+
+  static void _put<T>(List<T> list, String id, T? item, String Function(T) idOf) {
+    final i = list.indexWhere((x) => idOf(x) == id);
+    if (item == null) {
+      if (i >= 0) list.removeAt(i);
+    } else if (i >= 0) {
+      list[i] = item;
+    } else {
+      list.add(item);
+    }
+  }
+
+  /// Buluttan gelen değişiklikleri tek seferde uygular (data null = silindi).
+  void applyRemoteBatch(List<(String, String, Map<String, dynamic>?)> changes, {Map<String, dynamic>? sharedSettings}) {
+    for (final (c, id, d) in changes) {
+      switch (c) {
+        case 'customers':
+          _put(customers, id, d == null ? null : Customer.fromJson(d), (x) => x.id);
+        case 'jobs':
+          _put(jobs, id, d == null ? null : Job.fromJson(d), (x) => x.id);
+        case 'expenses':
+          _put(expenses, id, d == null ? null : Expense.fromJson(d), (x) => x.id);
+        case 'catalog':
+          _put(catalog, id, d == null ? null : CatalogItem.fromJson(d), (x) => x.id);
+        case 'workers':
+          _put(workers, id, d == null ? null : Worker.fromJson(d), (x) => x.id);
+        case 'workerEntries':
+          _put(workerEntries, id, d == null ? null : WorkerEntry.fromJson(d), (x) => x.id);
+      }
+    }
+    if (sharedSettings != null) {
+      final merged = {...settings.toJson(), ...sharedSettings};
+      settings = AppSettings.fromJson(merged);
+    }
+    customers.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    jobs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    expenses.sort((a, b) => b.date.compareTo(a.date));
+    _sortCatalog();
+    workers.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    workerEntries.sort((a, b) => b.date.compareTo(a.date));
+    _changed();
+  }
+
   // ---------- Toplu zam ----------
   /// Katalogdaki satış fiyatlarını (istenirse alış fiyatlarını da) yüzde olarak artırır.
   void raiseCatalogPrices(double percent, {bool includeCost = false}) {

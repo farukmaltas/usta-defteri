@@ -28,6 +28,11 @@ dependencies:
   archive: '>=4.7.0 <5.0.0'
   speech_to_text: ^7.5.0
   google_mlkit_text_recognition: ^1.0.3
+  firebase_core: any
+  firebase_auth: any
+  cloud_firestore: any
+  firebase_app_check: any
+  firebase_ai: ^5.2.0
 
 dev_dependencies:
   flutter_test:

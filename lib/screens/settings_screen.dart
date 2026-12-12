@@ -13,6 +13,8 @@ import 'business_screen.dart';
 import 'catalog_screen.dart';
 import 'workers_screen.dart';
 import 'lock_screen.dart';
+import '../cloud_sync.dart';
+import '../utils.dart' show formatTime, formatDate;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -33,6 +35,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
         children: [
+          // ---- Bulut hesabı ----
+          const CloudAccountCard(),
+          const SizedBox(height: 10),
           // ---- İşletme bilgileri (ayrı sayfa) ----
           Card(
             margin: EdgeInsets.zero,
@@ -243,6 +248,105 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const CyberCredit(),
         ],
       ),
+    );
+  }
+}
+
+
+/// Google ile giriş, eşitleme durumu ve çıkış.
+class CloudAccountCard extends StatelessWidget {
+  const CloudAccountCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final lang = context.read<AppStore>().settings.languageCode;
+    return ListenableBuilder(
+      listenable: CloudSync.instance,
+      builder: (context, _) {
+        final sync = CloudSync.instance;
+        final u = sync.user;
+        return Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  IconBadge(u == null ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
+                      u == null ? AppColors.blue : AppColors.green),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.t('cloudTitle'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(
+                          u == null
+                              ? l.t('cloudHint')
+                              : [
+                                  u.email ?? u.displayName ?? '',
+                                  if (sync.syncing) l.t('cloudSyncing')
+                                  else if (sync.lastSync != null)
+                                    l.t('cloudLast', {
+                                      'time': '${formatDate(sync.lastSync!, lang)} ${formatTime(sync.lastSync!)}'
+                                    }),
+                                ].join(' • '),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ]),
+                if (sync.error != null && u != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('${l.t('cloudError')}: ${sync.error}',
+                        maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.red, fontSize: 12)),
+                  ),
+                const SizedBox(height: 10),
+                if (u == null)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                    onPressed: () async {
+                      try {
+                        await sync.signIn();
+                      } catch (e) {
+                        if (context.mounted) showSnack(context, '${l.t('cloudSignInFailed')} ($e)');
+                      }
+                    },
+                    icon: const Icon(Icons.login),
+                    label: Text(l.t('cloudSignIn')),
+                  )
+                else
+                  Row(children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+                        onPressed: sync.syncing ? null : sync.syncNow,
+                        icon: const Icon(Icons.sync),
+                        label: Text(l.t('cloudSyncNow')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          if (await confirmDialog(context, l.t('cloudSignOutConfirm'))) await sync.signOut();
+                        },
+                        icon: const Icon(Icons.logout),
+                        label: Text(l.t('cloudSignOut')),
+                      ),
+                    ),
+                  ]),
+                const SizedBox(height: 6),
+                Text(l.t('cloudPhotosNote'), style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

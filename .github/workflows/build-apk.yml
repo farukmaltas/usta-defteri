@@ -59,7 +59,8 @@ jobs:
       - name: APK derle
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: flutter build apk --release
+          APPCHECK_DEBUG_TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
+        run: flutter build apk --release --dart-define=APPCHECK_DEBUG_TOKEN="$APPCHECK_DEBUG_TOKEN"
 
       - uses: actions/upload-artifact@v4
         with:

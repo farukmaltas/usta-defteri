@@ -12,6 +12,7 @@ import 'expenses_screen.dart';
 import 'job_edit_screen.dart';
 import 'jobs_screen.dart';
 import 'signature_screen.dart';
+import 'ai_photo_screen.dart';
 import 'workers_screen.dart';
 
 class JobDetailScreen extends StatelessWidget {
@@ -347,7 +348,14 @@ class JobDetailScreen extends StatelessWidget {
             ...store.workEntriesForJob(job.id).map((e) => Card(child: WorkerEntryTile(entry: e, showWorker: true))),
           ],
           // ---- Fotoğraflar ----
-          SectionTitle(l.t('photos')),
+          SectionTitle(
+            l.t('photos'),
+            trailing: TextButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AiPhotoScreen(jobId: job.id))),
+              icon: const Icon(Icons.auto_awesome, color: AppColors.purple),
+              label: Text(l.t('aiShort')),
+            ),
+          ),
           _PhotoSection(job: job, after: false, title: l.t('photosBefore')),
           const SizedBox(height: 8),
           _PhotoSection(job: job, after: true, title: l.t('photosAfter')),
