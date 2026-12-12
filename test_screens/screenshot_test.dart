@@ -64,14 +64,15 @@ AppStore _seed({bool dark = false}) {
       id: 'j2', no: 2, title: 'Kombi bağlantısı', customerId: 'c2', createdAt: day(-3),
       scheduledDate: day(0, 14, 30), status: JobStatus.inProgress, laborCost: 1800, address: 'Ataşehir, İstanbul',
       materials: [MaterialItem(name: 'Kombi vanası', qty: 4, unitPrice: 220), MaterialItem(name: 'Esnek hortum', qty: 2, unitPrice: 160, unit: 'm')],
-      payments: [Payment(id: 'p2', amount: 1000, date: day(-1), note: 'Kapora')],
+      payments: [Payment(id: 'p2', amount: 1000, date: day(-1), note: 'Kapora', method: 'transfer')],
+      dueDate: day(-1),
     ),
     Job(
       id: 'j1', no: 1, title: 'Banyo tesisatı yenileme', customerId: 'c1', createdAt: day(-6),
       scheduledDate: day(-2, 10), status: JobStatus.done, laborCost: 4500, address: 'Kadıköy, İstanbul',
       description: 'Eski boruların sökülmesi, yeni PPR hat ve ankastre batarya montajı.',
       materials: [
-        MaterialItem(name: 'PPR boru 20 mm', qty: 12, unitPrice: 85, unit: 'm'),
+        MaterialItem(name: 'PPR boru 20 mm', qty: 12, unitPrice: 85, unit: 'm', costPrice: 55),
         MaterialItem(name: 'Ankastre batarya', qty: 1, unitPrice: 2400),
         MaterialItem(name: 'Sifon', qty: 2, unitPrice: 180),
       ],
@@ -80,6 +81,9 @@ AppStore _seed({bool dark = false}) {
       vatIncluded: true,
       maintenanceDue: day(10, 10),
       maintenanceMonths: 12,
+      warrantyMonths: 24,
+      invoiced: true,
+      invoiceNo: 'A-2026-0012',
       payments: [Payment(id: 'p1', amount: 2500, date: day(-2), note: 'Nakit')],
     ),
     Job(
@@ -95,6 +99,11 @@ AppStore _seed({bool dark = false}) {
     ),
   ]);
 
+  store.workers.add(Worker(id: 'w1', name: 'Emre Kalfa', phone: '0535 777 88 99', dailyWage: 1200));
+  store.workerEntries.addAll([
+    WorkerEntry(id: 'we1', workerId: 'w1', date: day(-2), amount: 2400, days: 2, jobId: 'j1'),
+    WorkerEntry(id: 'we2', workerId: 'w1', date: day(-1), amount: 1500, isPayment: true),
+  ]);
   store.expenses.addAll([
     Expense(id: 'e1', date: day(-1), category: 'fuel', amount: 650),
     Expense(id: 'e2', date: day(-6), category: 'materials', amount: 2900, jobId: 'j1', note: 'Toptancı'),
@@ -202,5 +211,26 @@ void main() {
     await _pump(tester, _seed(dark: true));
     await _tap(tester, find.text('Ayarlar'));
     await _shot('11_koyu_ayarlar');
+  });
+
+  testWidgets('13 hızlı iş', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Hızlı iş'));
+    await _shot('13_hizli_is');
+  });
+
+  testWidgets('14 çalışanlar', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Ayarlar'));
+    await _scrollTap(tester, find.text('Çalışanlar'));
+    await _shot('14_calisanlar');
+  });
+
+  testWidgets('15 koyu iş detayı alt', (tester) async {
+    await _pump(tester, _seed(dark: true));
+    await _scrollTap(tester, find.text('Banyo tesisatı yenileme'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    await _shot('15_koyu_is_detayi_alt');
   });
 }

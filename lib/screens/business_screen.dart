@@ -21,6 +21,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   late final TextEditingController _iban;
   late final TextEditingController _currency;
   late final TextEditingController _validity;
+  late final TextEditingController _review;
   double _vatRate = 0;
   bool _vatIncluded = true;
 
@@ -34,13 +35,14 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     _iban = TextEditingController(text: s.iban);
     _currency = TextEditingController(text: s.currencySymbol);
     _validity = TextEditingController(text: '${s.quoteValidityDays}');
+    _review = TextEditingController(text: s.reviewLink);
     _vatRate = s.defaultVatRate;
     _vatIncluded = s.defaultVatIncluded;
   }
 
   @override
   void dispose() {
-    for (final c in [_business, _owner, _phone, _iban, _currency, _validity]) {
+    for (final c in [_business, _owner, _phone, _iban, _currency, _validity, _review]) {
       c.dispose();
     }
     super.dispose();
@@ -57,7 +59,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       ..currencySymbol = _currency.text.trim().isEmpty ? '₺' : _currency.text.trim()
       ..quoteValidityDays = int.tryParse(_validity.text.trim()) ?? s.quoteValidityDays
       ..defaultVatRate = _vatRate
-      ..defaultVatIncluded = _vatIncluded;
+      ..defaultVatIncluded = _vatIncluded
+      ..reviewLink = _review.text.trim();
     store.saveSettings();
     showSnack(context, context.l.t('saved'));
     Navigator.pop(context);
@@ -120,6 +123,12 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
                 .map((r) => DropdownMenuItem(value: r, child: Text(r == 0 ? l.t('vatNone') : '%${r.round()}')))
                 .toList(),
             onChanged: (v) => setState(() => _vatRate = v ?? 0),
+          ),
+          const SizedBox(height: 12),
+          _field(_review, l.t('reviewLink'), Icons.star_outline, keyboard: TextInputType.url),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(l.t('reviewLinkHint'), style: Theme.of(context).textTheme.bodySmall),
           ),
           if (_vatRate > 0)
             SwitchListTile(

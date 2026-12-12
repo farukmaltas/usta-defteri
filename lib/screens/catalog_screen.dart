@@ -24,6 +24,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final name = TextEditingController(text: item?.name ?? '');
     final price = TextEditingController(text: item == null || item.unitPrice == 0 ? '' : formatQty(item.unitPrice));
     var unit = item?.unit ?? 'pcs';
+    final cost = TextEditingController(text: item == null || item.costPrice == 0 ? '' : formatQty(item.costPrice));
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
@@ -42,6 +43,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               controller: price,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: l.t('unitPrice'), suffixText: store.settings.currencySymbol),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: cost,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: l.t('costPrice'), suffixText: store.settings.currencySymbol),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -63,8 +70,54 @@ class _CatalogScreenState extends State<CatalogScreen> {
       it
         ..name = name.text.trim()
         ..unitPrice = parseAmount(price.text) ?? 0
-        ..unit = unit;
+        ..unit = unit
+        ..costPrice = parseAmount(cost.text) ?? 0;
       store.saveCatalogItem(it);
+    }
+  }
+
+  Future<void> _bulkRaise(BuildContext context) async {
+    final store = context.read<AppStore>();
+    final l = context.l;
+    final pct = TextEditingController(text: '10');
+    var includeCost = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          icon: const Icon(Icons.trending_up, size: 36),
+          title: Text(l.t('bulkRaise')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l.t('bulkRaiseHint', {'count': '${store.catalog.length}'})),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pct,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                decoration: const InputDecoration(prefixText: '% ', labelText: '%'),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(l.t('bulkRaiseCost')),
+                value: includeCost,
+                onChanged: (v) => setD(() => includeCost = v ?? false),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton.icon(onPressed: () => Navigator.pop(ctx, false), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+            FilledButton.icon(onPressed: () => Navigator.pop(ctx, true), icon: const Icon(Icons.check), label: Text(l.t('apply'))),
+          ],
+        ),
+      ),
+    );
+    final p = parseAmount(pct.text.replaceAll('%', ''));
+    if (ok == true && p != null && p != 0) {
+      store.raiseCatalogPrices(p, includeCost: includeCost);
+      if (context.mounted) showSnack(context, l.t('bulkRaiseDone', {'pct': formatQty(p)}));
     }
   }
 
@@ -77,7 +130,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final list = store.catalog.where((c) => q.isEmpty || c.name.toLowerCase().contains(q)).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.t('catalog'))),
+      appBar: AppBar(
+        title: Text(l.t('catalog')),
+        actions: [
+          TextButton.icon(
+            style: appBarButtonStyle(),
+            onPressed: store.catalog.isEmpty ? null : () => _bulkRaise(context),
+            icon: const Icon(Icons.trending_up),
+            label: Text(l.t('bulkRaise')),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(onPressed: () => _edit(), child: const Icon(Icons.add)),
       body: Column(
         children: [
@@ -105,7 +169,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('${formatMoney(it.unitPrice, s)} / ${unitLabel(l, it.unit)}'),
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text('${formatMoney(it.unitPrice, s)} / ${unitLabel(l, it.unit)}',
+                                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                                if (it.costPrice > 0)
+                                  Text('${l.t('costPrice')}: ${formatMoney(it.costPrice, s)}',
+                                      style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            ),
                             IconButton(
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {

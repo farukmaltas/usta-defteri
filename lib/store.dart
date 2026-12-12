@@ -19,6 +19,8 @@ class AppStore extends ChangeNotifier {
   final List<Job> jobs = [];
   final List<CatalogItem> catalog = [];
   final List<Expense> expenses = [];
+  final List<Worker> workers = [];
+  final List<WorkerEntry> workerEntries = [];
   AppSettings settings = AppSettings();
 
   late Directory _dir;
@@ -80,6 +82,12 @@ class AppStore extends ChangeNotifier {
     expenses
       ..clear()
       ..addAll(_list(data['expenses']).map(Expense.fromJson));
+    workers
+      ..clear()
+      ..addAll(_list(data['workers']).map(Worker.fromJson));
+    workerEntries
+      ..clear()
+      ..addAll(_list(data['workerEntries']).map(WorkerEntry.fromJson));
     if (data['settings'] is Map) {
       settings = AppSettings.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
     }
@@ -91,6 +99,8 @@ class AppStore extends ChangeNotifier {
         'jobs': jobs.map((j) => j.toJson()).toList(),
         'catalog': catalog.map((c) => c.toJson()).toList(),
         'expenses': expenses.map((e) => e.toJson()).toList(),
+        'workers': workers.map((w) => w.toJson()).toList(),
+        'workerEntries': workerEntries.map((w) => w.toJson()).toList(),
         'settings': settings.toJson(),
       };
 
@@ -121,7 +131,7 @@ class AppStore extends ChangeNotifier {
     await _saveQueue;
     final photos = <String, String>{};
     for (final j in jobs) {
-      for (final name in [...j.beforePhotos, ...j.afterPhotos]) {
+      for (final name in [...j.beforePhotos, ...j.afterPhotos, if (j.signature != null) j.signature!]) {
         final f = photoFile(name);
         if (await f.exists()) photos[name] = base64Encode(await f.readAsBytes());
       }
@@ -186,9 +196,10 @@ class AppStore extends ChangeNotifier {
       if (name.isEmpty) continue;
       final existing = catalog.where((c) => c.name.toLowerCase() == name.toLowerCase());
       if (existing.isEmpty) {
-        catalog.add(CatalogItem(id: newId(), name: name, unitPrice: m.unitPrice, unit: m.unit));
+        catalog.add(CatalogItem(id: newId(), name: name, unitPrice: m.unitPrice, unit: m.unit, costPrice: m.costPrice));
       } else {
         if (m.unitPrice > 0) existing.first.unitPrice = m.unitPrice;
+        if (m.costPrice > 0) existing.first.costPrice = m.costPrice;
         existing.first.unit = m.unit;
       }
     }
@@ -221,7 +232,92 @@ class AppStore extends ChangeNotifier {
 
   List<Expense> expensesForJob(String jobId) => expenses.where((e) => e.jobId == jobId).toList();
 
-  double jobCost(Job job) => expensesForJob(job.id).fold(0.0, (s, e) => s + e.amount);
+  /// İşe bağlı giderler + o işe yazılan çalışan yevmiyeleri.
+  double jobCost(Job job) =>
+      expensesForJob(job.id).fold(0.0, (s, e) => s + e.amount) +
+      workerEntries.where((w) => !w.isPayment && w.jobId == job.id).fold(0.0, (s, w) => s + w.amount);
+
+  // ---------- Toplu zam ----------
+  /// Katalogdaki satış fiyatlarını (istenirse alış fiyatlarını da) yüzde olarak artırır.
+  void raiseCatalogPrices(double percent, {bool includeCost = false}) {
+    final f = 1 + percent / 100;
+    double r(double v) => (v * f * 100).roundToDouble() / 100;
+    for (final c in catalog) {
+      c.unitPrice = r(c.unitPrice);
+      if (includeCost) c.costPrice = r(c.costPrice);
+    }
+    _changed();
+  }
+
+  // ---------- Çalışanlar ----------
+  Worker? workerById(String id) {
+    for (final w in workers) {
+      if (w.id == id) return w;
+    }
+    return null;
+  }
+
+  void saveWorker(Worker w) {
+    if (!workers.any((x) => x.id == w.id)) workers.add(w);
+    workers.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    _changed();
+  }
+
+  void deleteWorker(Worker w) {
+    workers.removeWhere((x) => x.id == w.id);
+    workerEntries.removeWhere((e) => e.workerId == w.id);
+    _changed();
+  }
+
+  void saveWorkerEntry(WorkerEntry e) {
+    if (!workerEntries.any((x) => x.id == e.id)) workerEntries.add(e);
+    workerEntries.sort((a, b) => b.date.compareTo(a.date));
+    _changed();
+  }
+
+  void deleteWorkerEntry(WorkerEntry e) {
+    workerEntries.removeWhere((x) => x.id == e.id);
+    _changed();
+  }
+
+  List<WorkerEntry> entriesForWorker(String workerId) => workerEntries.where((e) => e.workerId == workerId).toList();
+  List<WorkerEntry> workEntriesForJob(String jobId) =>
+      workerEntries.where((e) => !e.isPayment && e.jobId == jobId).toList();
+
+  /// Çalışana olan borç (yevmiyeler - ödemeler).
+  double workerBalance(String workerId) => entriesForWorker(workerId)
+      .fold(0.0, (s, e) => s + (e.isPayment ? -e.amount : e.amount));
+
+  // ---------- İmza ----------
+  Future<void> setSignature(Job job, List<int> pngBytes) async {
+    if (job.signature != null) {
+      try {
+        final old = photoFile(job.signature!);
+        if (await old.exists()) await old.delete();
+      } catch (_) {}
+    }
+    final name = 'sig_${newId()}.png';
+    await photoFile(name).writeAsBytes(pngBytes);
+    job.signature = name;
+    _changed();
+  }
+
+  // ---------- Hızlı müşteri bulma ----------
+  /// Aynı telefon ya da aynı isimde müşteri varsa onu döndürür, yoksa ekler.
+  Customer findOrAddCustomer(String name, String phone) {
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    for (final c in customers) {
+      final cd = c.phone.replaceAll(RegExp(r'[^0-9]'), '');
+      if (digits.length >= 7 && cd.isNotEmpty && (cd.endsWith(digits.substring(digits.length - 7)))) return c;
+    }
+    for (final c in customers) {
+      if (c.name.trim().toLowerCase() == name.trim().toLowerCase()) {
+        if (c.phone.isEmpty && phone.isNotEmpty) c.phone = phone;
+        return c;
+      }
+    }
+    return addCustomer(name: name.trim(), phone: phone.trim());
+  }
 
   // ---------- Dönem hesapları ----------
   static bool _inRange(DateTime d, DateTime from, DateTime to) => !d.isBefore(from) && d.isBefore(to);
@@ -418,8 +514,8 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---------- Ödemeler ----------
-  void addPayment(Job job, double amount, {String note = '', DateTime? date}) {
-    job.payments.add(Payment(id: newId(), amount: amount, date: date ?? DateTime.now(), note: note));
+  void addPayment(Job job, double amount, {String note = '', DateTime? date, String method = 'cash'}) {
+    job.payments.add(Payment(id: newId(), amount: amount, date: date ?? DateTime.now(), note: note, method: method));
     _changed();
   }
 

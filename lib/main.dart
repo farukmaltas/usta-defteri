@@ -52,10 +52,13 @@ class UstaApp extends StatelessWidget {
   ThemeData _theme(Brightness b) {
     final dark = b == Brightness.dark;
     // Kurumsal palet: lacivert üst/alt çubuk, amber vurgu, gri-mavi zemin, beyaz kartlar.
+    // Koyu temada orta mavi ana renk: üzerinde beyaz yazı okunur.
     final scheme = ColorScheme.fromSeed(seedColor: AppColors.navy, brightness: b).copyWith(
-      primary: dark ? null : AppColors.navy,
+      primary: dark ? const Color(0xFF3D73C2) : AppColors.navy,
+      onPrimary: Colors.white,
       secondary: AppColors.amber,
     );
+    final linkColor = dark ? const Color(0xFF9CC0F5) : AppColors.navy;
     // Koyu temada zemin saydamdır; arkada üstten siyaha inen bulutlu ışıma (DarkBackdrop) görünür.
     final bg = dark ? Colors.transparent : const Color(0xFFE3E9F1);
     final card = dark ? const Color(0x17FFFFFF) : Colors.white;
@@ -127,6 +130,7 @@ class UstaApp extends StatelessWidget {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          foregroundColor: Colors.white,
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 18),
           textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 15, fontWeight: FontWeight.w600),
@@ -138,7 +142,7 @@ class UstaApp extends StatelessWidget {
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 16),
           textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 15, fontWeight: FontWeight.w600),
-          foregroundColor: dark ? null : AppColors.navy,
+          foregroundColor: linkColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           side: BorderSide(color: dark ? line : const Color(0xFFC9D3E2)),
           backgroundColor: card,
@@ -146,6 +150,7 @@ class UstaApp extends StatelessWidget {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
+          foregroundColor: linkColor,
           textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 14, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),

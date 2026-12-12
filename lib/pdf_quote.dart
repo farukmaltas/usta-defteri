@@ -10,7 +10,7 @@ import 'l10n.dart';
 import 'models.dart';
 import 'store.dart';
 import 'utils.dart';
-import 'widgets.dart' show totalLines, qtyWithUnit;
+import 'widgets.dart' show totalLines, qtyWithUnit, warrantyLabel;
 
 final _accent = PdfColor.fromInt(0xFF1565C0);
 final _grey = PdfColor.fromInt(0xFF616161);
@@ -252,6 +252,7 @@ Future<void> shareJobReportPdf({
   final doc = await _newDoc();
   final logo = await _logo(store);
   final before = await _photos(store, job.beforePhotos);
+  final signature = job.signature == null ? <pw.MemoryImage>[] : await _photos(store, [job.signature!]);
   final after = await _photos(store, job.afterPhotos);
   String m(double v) => formatMoney(v, s);
   final date = job.scheduledDate ?? job.createdAt;
@@ -265,6 +266,7 @@ Future<void> shareJobReportPdf({
           l.t('jobNo', {'no': '${job.no}'}),
           '${l.t('pdfDate')}: ${formatDate(date, s.languageCode)}',
           '${l.t('pdfStatus')}: $statusText',
+          if (job.invoiced && job.invoiceNo.isNotEmpty) '${l.t('invoiceNo')}: ${job.invoiceNo}',
         ]),
         pw.SizedBox(height: 20),
         _customerBox(job, customer, l),
@@ -285,9 +287,43 @@ Future<void> shareJobReportPdf({
               '${formatDate(p.date, s.languageCode)}   ${m(p.amount)}${p.note.isEmpty ? '' : '   (${p.note})'}')),
         ],
         ..._paymentInfo(s, l),
+        if (job.warrantyMonths > 0) ...[
+          pw.SizedBox(height: 12),
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.all(10),
+            decoration: pw.BoxDecoration(
+              color: PdfColors.teal50,
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(l.t('pdfWarrantyTitle'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+                pw.SizedBox(height: 2),
+                pw.Text(l.t('pdfWarrantyText', {
+                  'period': warrantyLabel(l, job.warrantyMonths),
+                  'date': formatDate(job.warrantyEnd!, s.languageCode),
+                })),
+              ],
+            ),
+          ),
+        ],
         pw.SizedBox(height: 20),
         if (before.isNotEmpty) _photoGrid(l.t('photosBefore'), before),
         if (after.isNotEmpty) _photoGrid(l.t('photosAfter'), after),
+        if (signature.isNotEmpty) ...[
+          pw.SizedBox(height: 12),
+          pw.Text(l.t('pdfSignature'), style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 4),
+          pw.Container(
+            width: 220,
+            height: 90,
+            decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey600))),
+            child: pw.Image(signature.first, fit: pw.BoxFit.contain),
+          ),
+          pw.Text(customer?.name ?? '', style: pw.TextStyle(color: _grey)),
+        ],
         pw.SizedBox(height: 12),
         pw.Text(l.t('pdfThanks'), style: pw.TextStyle(color: _grey)),
       ],

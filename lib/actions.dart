@@ -243,3 +243,25 @@ String maintenanceDueText(L10n l, DateTime due) {
   if (days < 0) return l.t('maintOverdue', {'days': '${-days}'});
   return l.t('maintInDays', {'days': '$days'});
 }
+
+/// İş bitince müşteriden Google yorumu ister.
+Future<void> requestReview(BuildContext context, Job job) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  final s = store.settings;
+  final c = store.customerById(job.customerId);
+  final link = s.reviewLink.trim();
+  final msg = l.t('reviewMsg', {
+    'customer': c?.name ?? l.t('customerFallback'),
+    'title': job.title,
+    'link': link.isEmpty ? '' : '\n$link\n',
+    'signature': _signature(s),
+  }).trim();
+  final ok = await openWhatsApp(c?.phone ?? '', msg);
+  if (!context.mounted) return;
+  if (!ok) {
+    showSnack(context, l.t('waFailed'));
+  } else if (link.isEmpty) {
+    showSnack(context, l.t('reviewLinkMissing'));
+  }
+}

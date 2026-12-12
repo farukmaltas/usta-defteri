@@ -47,36 +47,43 @@ class MaterialItem {
   double qty;
   double unitPrice;
   String unit;
+  double costPrice; // alış fiyatı (0 = girilmedi)
 
-  MaterialItem({required this.name, this.qty = 1, this.unitPrice = 0, this.unit = 'pcs'});
+  MaterialItem({required this.name, this.qty = 1, this.unitPrice = 0, this.unit = 'pcs', this.costPrice = 0});
 
   double get total => qty * unitPrice;
+  double get costTotal => qty * costPrice;
 
-  MaterialItem copy() => MaterialItem(name: name, qty: qty, unitPrice: unitPrice, unit: unit);
+  MaterialItem copy() => MaterialItem(name: name, qty: qty, unitPrice: unitPrice, unit: unit, costPrice: costPrice);
 
-  Map<String, dynamic> toJson() => {'name': name, 'qty': qty, 'unitPrice': unitPrice, 'unit': unit};
+  Map<String, dynamic> toJson() => {'name': name, 'qty': qty, 'unitPrice': unitPrice, 'unit': unit, 'costPrice': costPrice};
 
   factory MaterialItem.fromJson(Map<String, dynamic> j) => MaterialItem(
         name: j['name'] as String? ?? '',
         qty: _toDouble(j['qty']),
         unitPrice: _toDouble(j['unitPrice']),
         unit: j['unit'] as String? ?? 'pcs',
+        costPrice: _toDouble(j['costPrice']),
       );
 }
+
+const paymentMethods = ['cash', 'transfer', 'card', 'other'];
 
 class Payment {
   final String id;
   double amount;
   DateTime date;
   String note;
+  String method;
 
-  Payment({required this.id, required this.amount, required this.date, this.note = ''});
+  Payment({required this.id, required this.amount, required this.date, this.note = '', this.method = 'cash'});
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'amount': amount,
         'date': date.toIso8601String(),
         'note': note,
+        'method': method,
       };
 
   factory Payment.fromJson(Map<String, dynamic> j) => Payment(
@@ -84,6 +91,7 @@ class Payment {
         amount: _toDouble(j['amount']),
         date: DateTime.tryParse(j['date'] as String? ?? '') ?? DateTime.now(),
         note: j['note'] as String? ?? '',
+        method: j['method'] as String? ?? 'cash',
       );
 }
 
@@ -107,6 +115,11 @@ class Job {
   bool vatIncluded; // fiyatlar KDV dahil mi
   DateTime? maintenanceDue; // periyodik bakım tarihi
   int maintenanceMonths; // tekrar aralığı (ay), 0 = tek seferlik
+  DateTime? dueDate; // ödeme vadesi
+  int warrantyMonths; // 0 = garanti yok
+  String? signature; // müşteri imzası (photos/ içinde png)
+  bool invoiced;
+  String invoiceNo;
 
   Job({
     required this.id,
@@ -128,6 +141,11 @@ class Job {
     this.vatIncluded = true,
     this.maintenanceDue,
     this.maintenanceMonths = 0,
+    this.dueDate,
+    this.warrantyMonths = 0,
+    this.signature,
+    this.invoiced = false,
+    this.invoiceNo = '',
   })  : materials = materials ?? [],
         payments = payments ?? [],
         beforePhotos = beforePhotos ?? [],
@@ -150,6 +168,14 @@ class Job {
   double get paid => payments.fold(0.0, (s, p) => s + p.amount);
   double get balance => total - paid;
   bool get hasDebt => status != JobStatus.quote && balance > 0.009;
+  bool get isOverdue => hasDebt && dueDate != null && dueDate!.isBefore(DateTime.now());
+  double get materialCostTotal => materials.fold(0.0, (s, m) => s + m.costTotal);
+  bool get hasCostPrices => materials.any((m) => m.costPrice > 0);
+  DateTime? get warrantyEnd {
+    if (warrantyMonths <= 0) return null;
+    final b = scheduledDate ?? createdAt;
+    return DateTime(b.year, b.month + warrantyMonths, b.day);
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -171,6 +197,11 @@ class Job {
         'vatIncluded': vatIncluded,
         'maintenanceDue': maintenanceDue?.toIso8601String(),
         'maintenanceMonths': maintenanceMonths,
+        'dueDate': dueDate?.toIso8601String(),
+        'warrantyMonths': warrantyMonths,
+        'signature': signature,
+        'invoiced': invoiced,
+        'invoiceNo': invoiceNo,
       };
 
   factory Job.fromJson(Map<String, dynamic> j) => Job(
@@ -197,6 +228,11 @@ class Job {
         vatIncluded: j['vatIncluded'] as bool? ?? true,
         maintenanceDue: j['maintenanceDue'] == null ? null : DateTime.tryParse(j['maintenanceDue'] as String),
         maintenanceMonths: (j['maintenanceMonths'] as num?)?.toInt() ?? 0,
+        dueDate: j['dueDate'] == null ? null : DateTime.tryParse(j['dueDate'] as String),
+        warrantyMonths: (j['warrantyMonths'] as num?)?.toInt() ?? 0,
+        signature: j['signature'] as String?,
+        invoiced: j['invoiced'] as bool? ?? false,
+        invoiceNo: j['invoiceNo'] as String? ?? '',
       );
 }
 
@@ -215,6 +251,7 @@ class AppSettings {
   DateTime? trialStart; // tanıtım dönemi ücretsiz Pro başlangıcı
   double defaultVatRate;
   bool defaultVatIncluded;
+  String reviewLink; // Google işletme yorum bağlantısı
 
   AppSettings({
     this.businessName = '',
@@ -231,6 +268,7 @@ class AppSettings {
     this.trialStart,
     this.defaultVatRate = 0,
     this.defaultVatIncluded = true,
+    this.reviewLink = '',
   });
 
   Map<String, dynamic> toJson() => {
@@ -248,6 +286,7 @@ class AppSettings {
         'trialStart': trialStart?.toIso8601String(),
         'defaultVatRate': defaultVatRate,
         'defaultVatIncluded': defaultVatIncluded,
+        'reviewLink': reviewLink,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -265,6 +304,7 @@ class AppSettings {
         trialStart: j['trialStart'] == null ? null : DateTime.tryParse(j['trialStart'] as String),
         defaultVatRate: _toDouble(j['defaultVatRate']),
         defaultVatIncluded: j['defaultVatIncluded'] as bool? ?? true,
+        reviewLink: j['reviewLink'] as String? ?? '',
       );
 }
 
@@ -275,16 +315,18 @@ class CatalogItem {
   double unitPrice;
 
   String unit;
+  double costPrice;
 
-  CatalogItem({required this.id, required this.name, this.unitPrice = 0, this.unit = 'pcs'});
+  CatalogItem({required this.id, required this.name, this.unitPrice = 0, this.unit = 'pcs', this.costPrice = 0});
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'unitPrice': unitPrice, 'unit': unit};
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'unitPrice': unitPrice, 'unit': unit, 'costPrice': costPrice};
 
   factory CatalogItem.fromJson(Map<String, dynamic> j) => CatalogItem(
         id: j['id'] as String,
         name: j['name'] as String? ?? '',
         unitPrice: _toDouble(j['unitPrice']),
         unit: j['unit'] as String? ?? 'pcs',
+        costPrice: _toDouble(j['costPrice']),
       );
 }
 
@@ -323,5 +365,69 @@ class Expense {
         amount: _toDouble(j['amount']),
         note: j['note'] as String? ?? '',
         jobId: j['jobId'] as String?,
+      );
+}
+
+/// Çırak, kalfa ya da usta yardımcısı.
+class Worker {
+  final String id;
+  String name;
+  String phone;
+  double dailyWage;
+
+  Worker({required this.id, required this.name, this.phone = '', this.dailyWage = 0});
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'phone': phone, 'dailyWage': dailyWage};
+
+  factory Worker.fromJson(Map<String, dynamic> j) => Worker(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? '',
+        phone: j['phone'] as String? ?? '',
+        dailyWage: _toDouble(j['dailyWage']),
+      );
+}
+
+/// Çalışana yazılan iş günü (borç) ya da ona yapılan ödeme.
+class WorkerEntry {
+  final String id;
+  final String workerId;
+  DateTime date;
+  bool isPayment; // false = çalıştığı gün (yevmiye), true = ona ödeme
+  double days;
+  double amount;
+  String? jobId;
+  String note;
+
+  WorkerEntry({
+    required this.id,
+    required this.workerId,
+    required this.date,
+    required this.amount,
+    this.isPayment = false,
+    this.days = 1,
+    this.jobId,
+    this.note = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'workerId': workerId,
+        'date': date.toIso8601String(),
+        'isPayment': isPayment,
+        'days': days,
+        'amount': amount,
+        'jobId': jobId,
+        'note': note,
+      };
+
+  factory WorkerEntry.fromJson(Map<String, dynamic> j) => WorkerEntry(
+        id: j['id'] as String,
+        workerId: j['workerId'] as String,
+        date: DateTime.tryParse(j['date'] as String? ?? '') ?? DateTime.now(),
+        isPayment: j['isPayment'] as bool? ?? false,
+        days: _toDouble(j['days']),
+        amount: _toDouble(j['amount']),
+        jobId: j['jobId'] as String?,
+        note: j['note'] as String? ?? '',
       );
 }

@@ -12,6 +12,7 @@ import 'jobs_screen.dart';
 import 'payments_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
+import 'quick_job.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -24,11 +25,22 @@ class DashboardScreen extends StatelessWidget {
     void openJobs(JobFilter f, String title) => Navigator.push(
         context, MaterialPageRoute(builder: (_) => JobsScreen(initialFilter: f, title: title)));
     final debtors = store.jobs.where((j) => j.hasDebt).toList()
-      ..sort((a, b) => b.balance.compareTo(a.balance));
+      ..sort((a, b) {
+        if (a.isOverdue != b.isOverdue) return a.isOverdue ? -1 : 1;
+        return b.balance.compareTo(a.balance);
+      });
     final today = store.jobsOnDay(DateTime.now());
     final maint = store.maintenanceDueSoon();
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'quick',
+        backgroundColor: AppColors.amber,
+        foregroundColor: AppColors.navy,
+        onPressed: () => showQuickJob(context),
+        icon: const Icon(Icons.bolt),
+        label: Text(l.t('quickJob')),
+      ),
       appBar: AppBar(
         title: Text(s.businessName.isEmpty ? l.t('appName') : s.businessName),
         actions: [
@@ -135,7 +147,13 @@ class DashboardScreen extends StatelessWidget {
               return Card(
                 child: ListTile(
                   title: Text(c?.name ?? j.title),
-                  subtitle: Text(c == null ? l.t('jobNo', {'no': '${j.no}'}) : j.title),
+                  subtitle: Text(
+                    [
+                      c == null ? l.t('jobNo', {'no': '${j.no}'}) : j.title,
+                      if (j.isOverdue) l.t('overdue'),
+                    ].join(' • '),
+                    style: j.isOverdue ? TextStyle(color: Colors.red.shade400, fontWeight: FontWeight.w600) : null,
+                  ),
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: j.id))),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -153,6 +171,7 @@ class DashboardScreen extends StatelessWidget {
             }),
           const SizedBox(height: 16),
           const CyberCredit(),
+          const SizedBox(height: 72),
         ],
       ),
     );

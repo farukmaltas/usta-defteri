@@ -11,6 +11,7 @@ import '../notifications.dart';
 import '../widgets.dart';
 import 'business_screen.dart';
 import 'catalog_screen.dart';
+import 'workers_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -125,6 +126,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               store.saveSettings();
               if (v) await Reminders.requestPermission();
             },
+          ),
+          // ---- Çalışanlar ----
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const IconBadge(Icons.engineering_outlined, AppColors.orange),
+            title: Text(l.t('workers')),
+            subtitle: Text(l.t('workersHint')),
+            trailing: Text('${store.workers.length}'),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WorkersScreen())),
           ),
           // ---- Katalog ----
           ListTile(

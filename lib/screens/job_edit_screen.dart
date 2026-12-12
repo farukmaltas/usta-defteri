@@ -29,6 +29,10 @@ class _JobEditScreenState extends State<JobEditScreen> {
   late final TextEditingController _discount;
   double _vatRate = 0;
   bool _vatIncluded = true;
+  DateTime? _dueDate;
+  int _warranty = 0;
+  bool _invoiced = false;
+  late final TextEditingController _invoiceNo;
   Job? _existing;
   String? _customerId;
   JobStatus _status = JobStatus.quote;
@@ -52,6 +56,10 @@ class _JobEditScreenState extends State<JobEditScreen> {
     _discount = TextEditingController(text: (j == null || j.discount == 0) ? '' : formatQty(j.discount));
     _vatRate = j?.vatRate ?? store.settings.defaultVatRate;
     _vatIncluded = j?.vatIncluded ?? store.settings.defaultVatIncluded;
+    _dueDate = j?.dueDate;
+    _warranty = j?.warrantyMonths ?? 0;
+    _invoiced = j?.invoiced ?? false;
+    _invoiceNo = TextEditingController(text: j?.invoiceNo ?? '');
   }
 
   @override
@@ -61,6 +69,7 @@ class _JobEditScreenState extends State<JobEditScreen> {
     _address.dispose();
     _labor.dispose();
     _discount.dispose();
+    _invoiceNo.dispose();
     super.dispose();
   }
 
@@ -129,7 +138,11 @@ class _JobEditScreenState extends State<JobEditScreen> {
         ..materials = _materials
         ..discount = parseAmount(_discount.text) ?? 0
         ..vatRate = _vatRate
-        ..vatIncluded = _vatIncluded;
+        ..vatIncluded = _vatIncluded
+        ..dueDate = _dueDate
+        ..warrantyMonths = _warranty
+        ..invoiced = _invoiced
+        ..invoiceNo = _invoiceNo.text.trim();
       store.updateJob(existing);
       Navigator.pop(context);
     } else {
@@ -146,6 +159,12 @@ class _JobEditScreenState extends State<JobEditScreen> {
         vatRate: _vatRate,
         vatIncluded: _vatIncluded,
       );
+      job
+        ..dueDate = _dueDate
+        ..warrantyMonths = _warranty
+        ..invoiced = _invoiced
+        ..invoiceNo = _invoiceNo.text.trim();
+      store.updateJob(job);
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: job.id)));
     }
   }
@@ -317,6 +336,43 @@ class _JobEditScreenState extends State<JobEditScreen> {
                   ),
               ],
             ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _dueDate ?? DateTime.now().add(const Duration(days: 15)),
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2100),
+                );
+                if (d != null) setState(() => _dueDate = d);
+              },
+              onLongPress: () => setState(() => _dueDate = null),
+              icon: const Icon(Icons.event_busy),
+              label: Text(_dueDate == null ? l.t('pickDueDate') : '${l.t('dueDate')}: ${formatDate(_dueDate!, s.languageCode)}'),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              key: ValueKey('w_$_warranty'),
+              initialValue: warrantyOptions.contains(_warranty) ? _warranty : 0,
+              decoration: InputDecoration(labelText: l.t('warranty'), prefixIcon: const Icon(Icons.verified_user_outlined)),
+              items: warrantyOptions
+                  .map((m) => DropdownMenuItem(value: m, child: Text(warrantyLabel(l, m))))
+                  .toList(),
+              onChanged: (v) => setState(() => _warranty = v ?? 0),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.receipt_outlined),
+              title: Text(l.t('invoiced')),
+              value: _invoiced,
+              onChanged: (v) => setState(() => _invoiced = v),
+            ),
+            if (_invoiced)
+              TextFormField(
+                controller: _invoiceNo,
+                decoration: InputDecoration(labelText: l.t('invoiceNo'), prefixIcon: const Icon(Icons.numbers)),
+              ),
             const SizedBox(height: 16),
             TotalsCard(
               job: Job(
@@ -353,6 +409,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
   late final TextEditingController _name;
   late final TextEditingController _qty;
   late final TextEditingController _price;
+  late final TextEditingController _cost;
   final FocusNode _nameFocus = FocusNode();
   String _unit = 'pcs';
 
@@ -364,6 +421,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
     _name = TextEditingController(text: m?.name ?? '');
     _qty = TextEditingController(text: m == null ? '1' : formatQty(m.qty));
     _price = TextEditingController(text: m == null || m.unitPrice == 0 ? '' : formatQty(m.unitPrice));
+    _cost = TextEditingController(text: m == null || m.costPrice == 0 ? '' : formatQty(m.costPrice));
   }
 
   @override
@@ -371,6 +429,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
     _name.dispose();
     _qty.dispose();
     _price.dispose();
+    _cost.dispose();
     _nameFocus.dispose();
     super.dispose();
   }
@@ -400,6 +459,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
               },
               onSelected: (c) {
                 if (c.unitPrice > 0) _price.text = formatQty(c.unitPrice);
+                if (c.costPrice > 0) _cost.text = formatQty(c.costPrice);
                 setState(() => _unit = materialUnits.contains(c.unit) ? c.unit : 'pcs');
               },
               fieldViewBuilder: (ctx, controller, focus, onSubmit) => TextFormField(
@@ -469,6 +529,15 @@ class _MaterialDialogState extends State<MaterialDialog> {
                     validator: numValidator,
                   ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFormField(
+                    controller: _cost,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: l.t('costPrice')),
+                    validator: (v) => (v != null && v.trim().isNotEmpty && parseAmount(v) == null) ? l.t('invalidNumber') : null,
+                  ),
+                ),
               ],
             ),
           ],
@@ -481,7 +550,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(
               context,
-              MaterialItem(name: _name.text.trim(), qty: parseAmount(_qty.text)!, unitPrice: parseAmount(_price.text)!, unit: _unit),
+              MaterialItem(name: _name.text.trim(), qty: parseAmount(_qty.text)!, unitPrice: parseAmount(_price.text)!, unit: _unit, costPrice: parseAmount(_cost.text) ?? 0),
             );
           },
           icon: const Icon(Icons.check),

@@ -11,6 +11,8 @@ import '../widgets.dart';
 import 'expenses_screen.dart';
 import 'job_edit_screen.dart';
 import 'jobs_screen.dart';
+import 'signature_screen.dart';
+import 'workers_screen.dart';
 
 class JobDetailScreen extends StatelessWidget {
   final String jobId;
@@ -99,6 +101,34 @@ class JobDetailScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (job.dueDate != null || job.warrantyMonths > 0 || job.invoiced)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (job.dueDate != null)
+                    InfoPill(
+                      icon: Icons.event_busy,
+                      text: '${l.t('dueDate')}: ${formatDate(job.dueDate!, s.languageCode)}',
+                      color: job.isOverdue ? AppColors.red : AppColors.orange,
+                    ),
+                  if (job.warrantyMonths > 0)
+                    InfoPill(
+                      icon: Icons.verified_user_outlined,
+                      text: l.t('warrantyUntil', {'date': formatDate(job.warrantyEnd!, s.languageCode)}),
+                      color: AppColors.teal,
+                    ),
+                  if (job.invoiced)
+                    InfoPill(
+                      icon: Icons.receipt_outlined,
+                      text: job.invoiceNo.isEmpty ? l.t('invoiced') : '${l.t('invoiceNo')}: ${job.invoiceNo}',
+                      color: AppColors.blue,
+                    ),
+                ],
+              ),
+            ),
           // ---- Tutarlar ----
           SectionTitle(l.t('total')),
           Card(
@@ -112,6 +142,9 @@ class JobDetailScreen extends StatelessWidget {
                   ...totalLines(job, l).map((e) => e.$3
                       ? Column(children: [const Divider(), _row(e.$1, formatMoney(e.$2, s), bold: true)])
                       : _row(e.$1, formatMoney(e.$2, s))),
+                  if (job.hasCostPrices)
+                    _row(l.t('materialProfit'), formatMoney(job.materialsTotal - job.materialCostTotal, s),
+                        color: AppColors.teal),
                   _row(l.t('paid'), formatMoney(job.paid, s), color: Colors.green.shade700),
                   _row(l.t('balance'), formatMoney(job.balance, s),
                       bold: true, color: job.balance > 0.009 ? Colors.red.shade700 : Colors.green.shade700),
@@ -131,7 +164,7 @@ class JobDetailScreen extends StatelessWidget {
                 label: Text(l.t('sendQuoteWa')),
               ),
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+                style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
                 onPressed: () => sharePdfQuote(context, job),
                 icon: Icon(store.isProActive ? Icons.picture_as_pdf : Icons.lock_outline),
                 label: Text(l.t('pdfQuote')),
@@ -149,7 +182,42 @@ class JobDetailScreen extends StatelessWidget {
                   icon: const Icon(Icons.notifications_active_outlined),
                   label: Text(l.t('sendReminder')),
                 ),
+              if (job.status == JobStatus.done)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.amber),
+                  onPressed: () => requestReview(context, job),
+                  icon: const Icon(Icons.star_outline),
+                  label: Text(l.t('askReview')),
+                ),
             ],
+          ),
+          // ---- Müşteri imzası ----
+          SectionTitle(l.t('signature')),
+          Card(
+            child: job.signature == null
+                ? ListTile(
+                    leading: const IconBadge(Icons.draw_outlined, AppColors.purple),
+                    title: Text(l.t('takeSignature')),
+                    subtitle: Text(l.t('signatureHint')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SignatureScreen(jobId: job.id))),
+                  )
+                : ListTile(
+                    leading: const IconBadge(Icons.draw_outlined, AppColors.purple),
+                    title: Container(
+                      height: 70,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                      child: Image.file(store.photoFile(job.signature!), fit: BoxFit.contain),
+                    ),
+                    subtitle: Text(l.t('signatureSaved')),
+                    trailing: IconButton(
+                      tooltip: l.t('takeSignature'),
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SignatureScreen(jobId: job.id))),
+                    ),
+                  ),
           ),
           // ---- Periyodik bakım ----
           SectionTitle(l.t('maintenance')),
@@ -234,7 +302,7 @@ class JobDetailScreen extends StatelessWidget {
                     dense: true,
                     leading: const Icon(Icons.payments_outlined),
                     title: Text(formatMoney(p.amount, s)),
-                    subtitle: Text([formatDate(p.date, s.languageCode), if (p.note.isNotEmpty) p.note].join(' • ')),
+                    subtitle: Text([formatDate(p.date, s.languageCode), l.t('pm_${p.method}'), if (p.note.isNotEmpty) p.note].join(' • ')),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () async {
@@ -266,6 +334,18 @@ class JobDetailScreen extends StatelessWidget {
                 ),
               ),
             ),
+          // ---- Çalışanlar ----
+          if (store.workers.isNotEmpty) ...[
+            SectionTitle(
+              l.t('jobWorkers'),
+              trailing: TextButton.icon(
+                onPressed: () => showWorkerEntryDialog(context, jobId: job.id),
+                icon: const Icon(Icons.engineering_outlined),
+                label: Text(l.t('addWorkDay')),
+              ),
+            ),
+            ...store.workEntriesForJob(job.id).map((e) => Card(child: WorkerEntryTile(entry: e, showWorker: true))),
+          ],
           // ---- Fotoğraflar ----
           SectionTitle(l.t('photos')),
           _PhotoSection(job: job, after: false, title: l.t('photosBefore')),
@@ -292,12 +372,12 @@ class JobDetailScreen extends StatelessWidget {
 
   Future<void> _addPayment(BuildContext context, Job job) async {
     final store = context.read<AppStore>();
-    final result = await showDialog<(double, String)>(
+    final result = await showDialog<(double, String, String)>(
       context: context,
       builder: (_) => _PaymentDialog(initial: job.balance > 0 ? job.balance : 0),
     );
     if (result == null) return;
-    store.addPayment(job, result.$1, note: result.$2);
+    store.addPayment(job, result.$1, note: result.$2, method: result.$3);
   }
 }
 
@@ -313,6 +393,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _amount;
   final TextEditingController _note = TextEditingController();
+  String _method = 'cash';
 
   @override
   void initState() {
@@ -349,6 +430,19 @@ class _PaymentDialogState extends State<_PaymentDialog> {
               },
             ),
             const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: paymentMethods
+                  .map((m) => ChoiceChip(
+                        avatar: Icon(paymentMethodIcon(m), size: 18),
+                        label: Text(l.t('pm_$m')),
+                        selected: _method == m,
+                        onSelected: (_) => setState(() => _method = m),
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 12),
             TextFormField(controller: _note, decoration: InputDecoration(labelText: l.t('note'))),
           ],
         ),
@@ -358,7 +452,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         FilledButton.icon(
           onPressed: () {
             if (!_form.currentState!.validate()) return;
-            Navigator.pop(context, (parseAmount(_amount.text)!, _note.text.trim()));
+            Navigator.pop(context, (parseAmount(_amount.text)!, _note.text.trim(), _method));
           },
           icon: const Icon(Icons.check),
           label: Text(l.t('save')),
