@@ -8,6 +8,7 @@ import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'job_detail_screen.dart';
+import 'voice_job.dart';
 
 /// Sahada tek ekranda iş kaydı: müşteri (rehberden), kısa başlık, gün/saat.
 Future<void> showQuickJob(BuildContext context) async {
@@ -111,12 +112,29 @@ class _QuickJobSheetState extends State<_QuickJobSheet> {
             const SizedBox(height: 4),
             Text(l.t('quickHint'), style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
-              onPressed: _pickContact,
-              icon: const Icon(Icons.contacts_outlined),
-              label: Text(l.t('pickContact')),
-            ),
+            Row(children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.red),
+                  onPressed: () {
+                    final ctx = Navigator.of(context).context;
+                    Navigator.pop(context);
+                    showVoiceJob(ctx);
+                  },
+                  icon: const Icon(Icons.mic),
+                  label: FittedBox(child: Text(l.t('speakIt'))),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
+                  onPressed: _pickContact,
+                  icon: const Icon(Icons.contacts_outlined),
+                  label: FittedBox(child: Text(l.t('pickContact'))),
+                ),
+              ),
+            ]),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
@@ -153,9 +154,75 @@ class AppStore extends ChangeNotifier {
     return out;
   }
 
-  /// Yedek dosyasını geri yükler; mevcut verinin yerine geçer.
+  String _stamp() {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}';
+  }
+
+  String get backupZipName => 'usta_defteri_yedek_${_stamp()}.zip';
+
+  /// Profesyonel yedek: data.json + photos/ klasörü + logo, tek .zip dosyası.
+  Future<Uint8List> createBackupZip() async {
+    await _saveQueue;
+    final archive = Archive();
+    void add(String name, List<int> bytes) => archive.addFile(ArchiveFile(name, bytes.length, bytes));
+    final manifest = utf8.encode(jsonEncode({
+      'app': 'usta_defteri',
+      'format': 'zip-1',
+      'createdAt': DateTime.now().toIso8601String(),
+      'data': _dataMap(),
+    }));
+    add('data.json', manifest);
+    for (final j in jobs) {
+      for (final name in [...j.beforePhotos, ...j.afterPhotos, if (j.signature != null) j.signature!]) {
+        final f = photoFile(name);
+        if (await f.exists()) add('photos/$name', await f.readAsBytes());
+      }
+    }
+    if (settings.hasLogo && await logoFile.exists()) add('logo.img', await logoFile.readAsBytes());
+    final List<int>? zipped = ZipEncoder().encode(archive);
+    return Uint8List.fromList(zipped ?? const []);
+  }
+
+  /// Zip yedeği geçici klasöre yazar (paylaşmak için).
+  Future<File> createBackupZipFile() async {
+    final bytes = await createBackupZip();
+    final f = File('${(await getTemporaryDirectory()).path}/$backupZipName');
+    await f.writeAsBytes(bytes, flush: true);
+    return f;
+  }
+
+  /// .zip ya da eski .json yedeği geri yükler; mevcut verinin yerine geçer.
   Future<void> restoreBackup(String path) async {
-    final m = jsonDecode(await File(path).readAsString());
+    final raw = await File(path).readAsBytes();
+    final isZip = raw.length > 4 && raw[0] == 0x50 && raw[1] == 0x4B; // "PK"
+    if (isZip) {
+      final archive = ZipDecoder().decodeBytes(raw);
+      Map<String, dynamic>? data;
+      for (final entry in archive) {
+        if (!entry.isFile) continue;
+        final bytes = entry.content as List<int>;
+        if (entry.name == 'data.json') {
+          final m = jsonDecode(utf8.decode(bytes));
+          if (m is Map && m['app'] == 'usta_defteri' && m['data'] is Map) {
+            data = Map<String, dynamic>.from(m['data'] as Map);
+          }
+        } else if (entry.name.startsWith('photos/')) {
+          final name = entry.name.substring('photos/'.length);
+          if (name.isNotEmpty && !name.contains('/') && !name.contains('..')) {
+            await photoFile(name).writeAsBytes(bytes);
+          }
+        } else if (entry.name == 'logo.img') {
+          await logoFile.writeAsBytes(bytes);
+        }
+      }
+      if (data == null) throw const FormatException('Geçersiz yedek dosyası');
+      _applyData(data);
+      _changed();
+      return;
+    }
+    final m = jsonDecode(utf8.decode(raw));
     if (m is! Map || m['app'] != 'usta_defteri' || m['data'] is! Map) {
       throw const FormatException('Geçersiz yedek dosyası');
     }
@@ -236,6 +303,21 @@ class AppStore extends ChangeNotifier {
   double jobCost(Job job) =>
       expensesForJob(job.id).fold(0.0, (s, e) => s + e.amount) +
       workerEntries.where((w) => !w.isPayment && w.jobId == job.id).fold(0.0, (s, w) => s + w.amount);
+
+  /// Fişten okunan alış fiyatlarını kataloğa işler (yoksa ekler).
+  void learnPurchases(List<(String, double)> items) {
+    for (final (name, cost) in items) {
+      if (name.isEmpty || cost <= 0) continue;
+      final existing = catalog.where((c) => c.name.toLowerCase() == name.toLowerCase());
+      if (existing.isEmpty) {
+        catalog.add(CatalogItem(id: newId(), name: name, costPrice: cost));
+      } else {
+        existing.first.costPrice = cost;
+      }
+    }
+    _sortCatalog();
+    _changed();
+  }
 
   // ---------- Toplu zam ----------
   /// Katalogdaki satış fiyatlarını (istenirse alış fiyatlarını da) yüzde olarak artırır.

@@ -1,0 +1,257 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:provider/provider.dart';
+
+import '../actions.dart';
+import '../l10n.dart';
+import '../store.dart';
+import '../widgets.dart';
+
+const _salt = 'usta-defteri::';
+
+String hashPin(String pin) => sha256.convert(utf8.encode('$_salt$pin')).toString();
+
+/// Kilit açıksa uygulama açılışında ve 1 dakikadan uzun arka planda kaldıktan sonra kilit ekranı gösterir.
+class LockGate extends StatefulWidget {
+  final Widget child;
+  const LockGate({super.key, required this.child});
+
+  @override
+  State<LockGate> createState() => _LockGateState();
+}
+
+class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
+  bool _locked = true;
+  DateTime? _pausedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      final p = _pausedAt;
+      if (p != null && DateTime.now().difference(p) > const Duration(minutes: 1)) {
+        setState(() => _locked = true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppStore>().settings;
+    if (!s.lockEnabled || s.pinHash.isEmpty || !_locked) return widget.child;
+    return LockScreen(onUnlocked: () => setState(() => _locked = false));
+  }
+}
+
+class LockScreen extends StatefulWidget {
+  final VoidCallback onUnlocked;
+  const LockScreen({super.key, required this.onUnlocked});
+
+  @override
+  State<LockScreen> createState() => _LockScreenState();
+}
+
+class _LockScreenState extends State<LockScreen> {
+  String _pin = '';
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _biometric());
+  }
+
+  Future<void> _biometric() async {
+    final store = context.read<AppStore>();
+    if (!store.settings.lockBiometric) return;
+    try {
+      final auth = LocalAuthentication();
+      final can = await auth.canCheckBiometrics || await auth.isDeviceSupported();
+      if (!can || !mounted) return;
+      final ok = await auth.authenticate(localizedReason: context.l.t('unlockReason'));
+      if (ok && mounted) widget.onUnlocked();
+    } catch (_) {
+      // Parmak izi yoksa ya da iptal edildiyse PIN ile devam edilir.
+    }
+  }
+
+  void _press(String d) {
+    if (_pin.length >= 6) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _pin += d;
+      _error = false;
+    });
+    final store = context.read<AppStore>();
+    if (_pin.length >= 4 && hashPin(_pin) == store.settings.pinHash) {
+      widget.onUnlocked();
+    } else if (_pin.length == 6) {
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _pin = '';
+        _error = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final s = context.read<AppStore>().settings;
+    Widget key(String label, {IconData? icon, VoidCallback? onTap}) => Padding(
+          padding: const EdgeInsets.all(8),
+          child: SizedBox(
+            width: 74,
+            height: 74,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                shape: const CircleBorder(),
+                backgroundColor: Colors.white.withValues(alpha: 0.12),
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: onTap ?? () => _press(label),
+              child: icon != null
+                  ? Icon(icon, size: 28)
+                  : Text(label, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w500)),
+            ),
+          ),
+        );
+
+    return Scaffold(
+      backgroundColor: AppColors.navy,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline, color: Colors.white, size: 44),
+              const SizedBox(height: 12),
+              Text(s.businessName.isEmpty ? l.t('appName') : s.businessName,
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              Text(_error ? l.t('wrongPin') : l.t('enterPin'),
+                  style: TextStyle(color: _error ? AppColors.amber : Colors.white70)),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(
+                  6,
+                  (i) => Container(
+                    margin: const EdgeInsets.all(6),
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: i < _pin.length ? AppColors.amber : Colors.white24,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              for (final row in [
+                ['1', '2', '3'],
+                ['4', '5', '6'],
+                ['7', '8', '9'],
+              ])
+                Row(mainAxisSize: MainAxisSize.min, children: row.map((d) => key(d)).toList()),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  s.lockBiometric
+                      ? key('', icon: Icons.fingerprint, onTap: _biometric)
+                      : const SizedBox(width: 90),
+                  key('0'),
+                  key('', icon: Icons.backspace_outlined, onTap: () {
+                    if (_pin.isNotEmpty) setState(() => _pin = _pin.substring(0, _pin.length - 1));
+                  }),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ayarlar'dan PIN belirleme (iki kez girilir).
+Future<void> setupPin(BuildContext context) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  final a = TextEditingController();
+  final b = TextEditingController();
+  String? err;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setD) => AlertDialog(
+        icon: const Icon(Icons.lock_outline, size: 36),
+        title: Text(l.t('setPin')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l.t('setPinHint')),
+            const SizedBox(height: 12),
+            TextField(
+              controller: a,
+              autofocus: true,
+              obscureText: true,
+              maxLength: 6,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(labelText: l.t('newPin')),
+            ),
+            TextField(
+              controller: b,
+              obscureText: true,
+              maxLength: 6,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(labelText: l.t('repeatPin'), errorText: err),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton.icon(onPressed: () => Navigator.pop(ctx, false), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+          FilledButton.icon(
+            onPressed: () {
+              if (a.text.length < 4) {
+                setD(() => err = l.t('pinTooShort'));
+              } else if (a.text != b.text) {
+                setD(() => err = l.t('pinMismatch'));
+              } else {
+                Navigator.pop(ctx, true);
+              }
+            },
+            icon: const Icon(Icons.check),
+            label: Text(l.t('save')),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok == true) {
+    store.settings
+      ..pinHash = hashPin(a.text)
+      ..lockEnabled = true;
+    store.saveSettings();
+    if (context.mounted) showSnack(context, l.t('lockOn'));
+  }
+}

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'l10n.dart';
 import 'notifications.dart';
 import 'screens/home_shell.dart';
+import 'screens/lock_screen.dart';
 import 'store.dart';
 import 'widgets.dart';
 
@@ -45,7 +46,7 @@ class UstaApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const HomeShell(),
+      home: const LockGate(child: HomeShell()),
     );
   }
 

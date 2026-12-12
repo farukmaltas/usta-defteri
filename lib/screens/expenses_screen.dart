@@ -7,6 +7,7 @@ import '../models.dart';
 import '../store.dart';
 import '../utils.dart';
 import '../widgets.dart';
+import 'receipt_screen.dart';
 
 IconData expenseIcon(String cat) => switch (cat) {
       'fuel' => Icons.local_gas_station_outlined,
@@ -193,7 +194,18 @@ class ExpensesScreen extends StatelessWidget {
     final list = store.expenses;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.t('expenses'))),
+      appBar: AppBar(
+        title: Text(l.t('expenses')),
+        actions: [
+          TextButton.icon(
+            style: appBarButtonStyle(),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReceiptScreen())),
+            icon: const Icon(Icons.document_scanner_outlined),
+            label: Text(l.t('scanReceipt')),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showExpenseDialog(context),
         icon: const Icon(Icons.receipt_long),

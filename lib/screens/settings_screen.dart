@@ -12,6 +12,7 @@ import '../widgets.dart';
 import 'business_screen.dart';
 import 'catalog_screen.dart';
 import 'workers_screen.dart';
+import 'lock_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -114,6 +115,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (x != null) await store.setLogo(x.path);
             },
           ),
+          // ---- Uygulama kilidi ----
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const IconBadge(Icons.lock_outline, AppColors.navy),
+            title: Text(l.t('appLock')),
+            subtitle: Text(l.t('appLockHint')),
+            value: s.lockEnabled && s.pinHash.isNotEmpty,
+            onChanged: (v) async {
+              if (v) {
+                await setupPin(context);
+              } else {
+                s.lockEnabled = false;
+                store.saveSettings();
+              }
+            },
+          ),
+          if (s.lockEnabled && s.pinHash.isNotEmpty) ...[
+            SwitchListTile(
+              contentPadding: const EdgeInsets.only(left: 56),
+              title: Text(l.t('lockBiometric')),
+              value: s.lockBiometric,
+              onChanged: (v) {
+                s.lockBiometric = v;
+                store.saveSettings();
+              },
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 56),
+              title: Text(l.t('changePin')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => setupPin(context),
+            ),
+          ],
           // ---- Bildirimler ----
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -154,17 +188,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
             runSpacing: 8,
             children: [
               FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
+                onPressed: () async {
+                  try {
+                    final bytes = await store.createBackupZip();
+                    final path = await FilePicker.platform.saveFile(
+                      dialogTitle: l.t('backupDownload'),
+                      fileName: store.backupZipName,
+                      bytes: bytes,
+                    );
+                    if (path != null && context.mounted) showSnack(context, l.t('backupSaved'));
+                  } catch (e) {
+                    if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                  }
+                },
+                icon: const Icon(Icons.download),
+                label: Text(l.t('backupDownload')),
+              ),
+              FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: AppColors.green),
                 onPressed: () async {
                   try {
-                    final f = await store.createBackup();
+                    final f = await store.createBackupZipFile();
                     await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: f.uri.pathSegments.last));
                   } catch (e) {
                     if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
                   }
                 },
-                icon: const Icon(Icons.backup_outlined),
-                label: Text(l.t('backupCreate')),
+                icon: const Icon(Icons.share),
+                label: Text(l.t('backupShare')),
               ),
               FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: AppColors.orange),

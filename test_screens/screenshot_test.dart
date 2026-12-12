@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 import 'package:usta_defteri/main.dart';
 import 'package:usta_defteri/models.dart';
 import 'package:usta_defteri/store.dart';
+import 'package:usta_defteri/screens/lock_screen.dart';
+import 'package:usta_defteri/screens/receipt_screen.dart';
 
 Future<void> _loadFonts() async {
   final text = FontLoader('Roboto')
@@ -25,7 +27,7 @@ Future<void> _loadFonts() async {
   }
 }
 
-AppStore _seed({bool dark = false}) {
+AppStore _seed({bool dark = false, bool locked = false}) {
   final store = AppStore()..attachDirectory(Directory.systemTemp.createTempSync('usta'));
   final now = DateTime.now();
   DateTime day(int d, [int h = 0, int m = 0]) => DateTime(now.year, now.month, now.day + d, h, m);
@@ -36,7 +38,9 @@ AppStore _seed({bool dark = false}) {
     ..phone = '0532 000 00 00'
     ..iban = 'TR12 0006 2000 0000 0012 3456 78'
     ..trialStart = day(-3)
-    ..themeMode = dark ? 'dark' : 'light';
+    ..themeMode = dark ? 'dark' : 'light'
+    ..lockEnabled = locked
+    ..pinHash = locked ? hashPin('1234') : '';
 
   store.customers.addAll([
     Customer(id: 'c1', name: 'Ahmet Yılmaz', phone: '0532 111 22 33', address: 'Kadıköy, İstanbul'),
@@ -232,5 +236,32 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
     await tester.pumpAndSettle();
     await _shot('15_koyu_is_detayi_alt');
+  });
+
+  testWidgets('16 akıllı özet', (tester) async {
+    await _pump(tester, _seed());
+    await _scrollTap(tester, find.text('Akıllı özet'));
+    await _shot('16_akilli_ozet');
+  });
+
+  testWidgets('17 kilit ekranı', (tester) async {
+    await _pump(tester, _seed(locked: true));
+    await _shot('17_kilit');
+  });
+
+  testWidgets('18 fiş tara', (tester) async {
+    final store = _seed();
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider<AppStore>.value(
+      value: store,
+      child: const UstaApp(),
+    ));
+    await tester.pumpAndSettle();
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    nav.push(MaterialPageRoute(builder: (_) => const ReceiptScreen()));
+    await tester.pumpAndSettle();
+    await _shot('18_fis_tara');
   });
 }

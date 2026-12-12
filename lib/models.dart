@@ -252,6 +252,9 @@ class AppSettings {
   double defaultVatRate;
   bool defaultVatIncluded;
   String reviewLink; // Google işletme yorum bağlantısı
+  bool lockEnabled; // uygulama kilidi açık mı
+  String pinHash; // SHA-256(tuz + PIN)
+  bool lockBiometric; // parmak izi / yüz ile açma
 
   AppSettings({
     this.businessName = '',
@@ -269,6 +272,9 @@ class AppSettings {
     this.defaultVatRate = 0,
     this.defaultVatIncluded = true,
     this.reviewLink = '',
+    this.lockEnabled = false,
+    this.pinHash = '',
+    this.lockBiometric = true,
   });
 
   Map<String, dynamic> toJson() => {
@@ -287,6 +293,9 @@ class AppSettings {
         'defaultVatRate': defaultVatRate,
         'defaultVatIncluded': defaultVatIncluded,
         'reviewLink': reviewLink,
+        'lockEnabled': lockEnabled,
+        'pinHash': pinHash,
+        'lockBiometric': lockBiometric,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
@@ -305,6 +314,9 @@ class AppSettings {
         defaultVatRate: _toDouble(j['defaultVatRate']),
         defaultVatIncluded: j['defaultVatIncluded'] as bool? ?? true,
         reviewLink: j['reviewLink'] as String? ?? '',
+        lockEnabled: j['lockEnabled'] as bool? ?? false,
+        pinHash: j['pinHash'] as String? ?? '',
+        lockBiometric: j['lockBiometric'] as bool? ?? true,
       );
 }
 

@@ -13,6 +13,10 @@ import 'payments_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
 import 'quick_job.dart';
+import 'voice_job.dart';
+import 'receipt_screen.dart';
+import 'insights_screen.dart';
+import '../insights.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -44,6 +48,16 @@ class DashboardScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(s.businessName.isEmpty ? l.t('appName') : s.businessName),
         actions: [
+          IconButton(
+            tooltip: l.t('voiceJob'),
+            icon: const Icon(Icons.mic_none),
+            onPressed: () => showVoiceJob(context),
+          ),
+          IconButton(
+            tooltip: l.t('scanReceipt'),
+            icon: const Icon(Icons.document_scanner_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReceiptScreen())),
+          ),
           IconButton(
             tooltip: l.t('reports'),
             icon: const Icon(Icons.bar_chart),
@@ -95,6 +109,33 @@ class DashboardScreen extends StatelessWidget {
                 gradient: AppColors.gViolet,
                 onTap: () => openJobs(JobFilter.quote, l.t('pendingQuotes')))),
           ]),
+          // ---- Akıllı özet ----
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InsightsScreen())),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Icon(Icons.auto_awesome, color: AppColors.amber, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(l.t('smartSummary'),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      ),
+                      Text(l.t('seeAll'), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                      const Icon(Icons.chevron_right, size: 18),
+                    ]),
+                    const SizedBox(height: 6),
+                    ...monthlyInsights(store, DateTime.now()).take(3).map(InsightTile.new),
+                  ],
+                ),
+              ),
+            ),
+          ),
           if (store.inTrial)
             Card(
               color: Theme.of(context).colorScheme.primaryContainer,
