@@ -56,15 +56,24 @@ class UstaApp extends StatelessWidget {
       primary: dark ? null : AppColors.navy,
       secondary: AppColors.amber,
     );
-    final bg = dark ? const Color(0xFF10151C) : const Color(0xFFE3E9F1);
-    final card = dark ? const Color(0xFF1A212B) : Colors.white;
-    final line = dark ? const Color(0xFF2A323D) : const Color(0xFFD3DCE7);
-    final bar = dark ? const Color(0xFF16202D) : AppColors.navy;
+    // Koyu temada zemin saydamdır; arkada üstten siyaha inen bulutlu ışıma (DarkBackdrop) görünür.
+    final bg = dark ? Colors.transparent : const Color(0xFFE3E9F1);
+    final card = dark ? const Color(0x17FFFFFF) : Colors.white;
+    final line = dark ? const Color(0x24FFFFFF) : const Color(0xFFD3DCE7);
+    final bar = dark ? Colors.transparent : AppColors.navy;
     final radius = BorderRadius.circular(14);
 
     return ThemeData(
       useMaterial3: true,
       fontFamily: 'Roboto',
+      pageTransitionsTheme: dark
+          ? const PageTransitionsTheme(builders: {
+              TargetPlatform.android: BackdropPageTransitions(),
+              TargetPlatform.iOS: BackdropPageTransitions(),
+            })
+          : null,
+      dialogTheme: dark ? const DialogThemeData(backgroundColor: Color(0xFF151B24)) : null,
+      bottomSheetTheme: dark ? const BottomSheetThemeData(backgroundColor: Color(0xFF151B24)) : null,
       colorScheme: scheme,
       scaffoldBackgroundColor: bg,
       appBarTheme: AppBarTheme(
@@ -85,7 +94,7 @@ class UstaApp extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: line)),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: bar,
+        backgroundColor: dark ? const Color(0xE6080B10) : bar,
         surfaceTintColor: Colors.transparent,
         indicatorColor: AppColors.amber,
         elevation: 0,

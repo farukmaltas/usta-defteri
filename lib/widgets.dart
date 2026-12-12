@@ -244,3 +244,51 @@ class IconBadge extends StatelessWidget {
     );
   }
 }
+
+/// Koyu tema zemini: üstten bulut gibi yayılan lacivert-mavi ışıma, aşağıda siyaha karışır.
+class DarkBackdrop extends StatelessWidget {
+  final Widget child;
+  const DarkBackdrop({super.key, required this.child});
+
+  static const _glows = [
+    // (merkez x, merkez y, yarıçap, renk)
+    (0.0, -1.35, 1.35, Color(0x8C1C3D66)),
+    (-0.75, -1.05, 0.85, Color(0x662B5C94)),
+    (0.8, -0.95, 0.75, Color(0x5524507F)),
+    (0.1, -0.7, 0.6, Color(0x2E3B6EA8)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        const Positioned.fill(child: ColoredBox(color: Color(0xFF05070A))),
+        for (final g in _glows)
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(g.$1, g.$2),
+                  radius: g.$3,
+                  colors: [g.$4, g.$4.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+        Positioned.fill(child: child),
+      ],
+    );
+  }
+}
+
+/// Her sayfanın arkasına koyu zemini koyar; böylece geçişlerde sayfalar üst üste görünmez.
+class BackdropPageTransitions extends PageTransitionsBuilder {
+  const BackdropPageTransitions();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation,
+      Animation<double> secondaryAnimation, Widget child) {
+    return const ZoomPageTransitionsBuilder()
+        .buildTransitions(route, context, animation, secondaryAnimation, DarkBackdrop(child: child));
+  }
+}

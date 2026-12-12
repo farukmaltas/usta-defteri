@@ -170,4 +170,16 @@ void main() {
     await _tap(tester, find.text('İşletme bilgileri'));
     await _shot('09_isletme_bilgileri');
   });
+
+  testWidgets('10 koyu iş detayı', (tester) async {
+    await _pump(tester, _seed(dark: true));
+    await _tap(tester, find.text('Banyo tesisatı yenileme'));
+    await _shot('10_koyu_is_detayi');
+  });
+
+  testWidgets('11 koyu ayarlar', (tester) async {
+    await _pump(tester, _seed(dark: true));
+    await _tap(tester, find.text('Ayarlar'));
+    await _shot('11_koyu_ayarlar');
+  });
 }
