@@ -62,6 +62,7 @@ class UstaApp extends StatelessWidget {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Roboto',
       colorScheme: scheme,
       scaffoldBackgroundColor: bg,
       appBarTheme: AppBarTheme(
@@ -72,7 +73,7 @@ class UstaApp extends StatelessWidget {
         scrolledUnderElevation: 0,
         centerTitle: false,
         shape: Border(bottom: BorderSide(color: line)),
-        titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: ink),
+        titleTextStyle: TextStyle(fontFamily: 'Roboto', fontSize: 20, fontWeight: FontWeight.w600, color: ink),
       ),
       cardTheme: CardThemeData(
         color: card,
@@ -108,7 +109,7 @@ class UstaApp extends StatelessWidget {
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 15, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
@@ -116,7 +117,7 @@ class UstaApp extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 15, fontWeight: FontWeight.w600),
           foregroundColor: dark ? null : navy,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           side: BorderSide(color: dark ? line : const Color(0xFFC9D3E2)),
@@ -125,7 +126,7 @@ class UstaApp extends StatelessWidget {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'Roboto', fontSize: 14, fontWeight: FontWeight.w600),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       ),
@@ -133,7 +134,7 @@ class UstaApp extends StatelessWidget {
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        extendedTextStyle: const TextStyle(fontWeight: FontWeight.w600),
+        extendedTextStyle: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w600),
       ),
     );
   }

@@ -60,7 +60,7 @@ class DashboardScreen extends StatelessWidget {
           ]),
           if (store.inTrial)
             Card(
-              color: Theme.of(context).colorScheme.tertiaryContainer,
+              color: Theme.of(context).colorScheme.primaryContainer,
               child: ListTile(
                 leading: const Icon(Icons.celebration_outlined),
                 title: Text(l.t('trialLeft', {'days': '${store.trialDaysLeft}'})),
