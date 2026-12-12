@@ -33,6 +33,7 @@ dependencies:
   cloud_firestore: any
   firebase_app_check: any
   firebase_ai: ^5.2.0
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:

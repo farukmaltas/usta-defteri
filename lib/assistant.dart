@@ -65,9 +65,9 @@ class AssistantStore extends ChangeNotifier {
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
-    final dir = await getApplicationDocumentsDirectory();
-    _file = File('${dir.path}/ai_chats.json');
     try {
+      final dir = await getApplicationDocumentsDirectory();
+      _file = File('${dir.path}/ai_chats.json');
       if (await _file!.exists()) {
         final list = jsonDecode(await _file!.readAsString()) as List;
         conversations
