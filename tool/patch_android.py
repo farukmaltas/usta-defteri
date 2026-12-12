@@ -166,4 +166,17 @@ if (ustaKeystore.exists()) {{
 }}
 """
         kts.write_text(g)
+# Maven Central sık sık 429 (çok fazla istek) veriyor: önce Google'ın aynasını kullan
+MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
+for f in [root / "build.gradle.kts", root / "settings.gradle.kts", root / "build.gradle", root / "settings.gradle"]:
+    if not f.exists():
+        continue
+    t = f.read_text()
+    if MIRROR in t:
+        continue
+    if f.suffix == ".kts":
+        t = t.replace("mavenCentral()", f'maven {{ url = uri("{MIRROR}") }}\n        mavenCentral()')
+    else:
+        t = t.replace("mavenCentral()", f"maven {{ url '{MIRROR}' }}\n        mavenCentral()")
+    f.write_text(t)
 print("android patch tamam")

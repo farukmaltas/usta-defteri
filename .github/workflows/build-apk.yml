@@ -61,10 +61,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           APPCHECK_DEBUG_TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
         run: |
-          # Maven/Google sunucularındaki geçici indirme hatalarına karşı bir kez daha dene
-          flutter build apk --release --dart-define=APPCHECK_DEBUG_TOKEN="$APPCHECK_DEBUG_TOKEN" || {
-            echo "Derleme başarısız; 60 sn sonra tekrar deneniyor"; sleep 60;
-            flutter build apk --release --dart-define=APPCHECK_DEBUG_TOKEN="$APPCHECK_DEBUG_TOKEN"; }
+          # Maven/Google sunucularındaki geçici indirme hatalarına karşı 3 deneme
+          for i in 1 2 3; do
+            flutter build apk --release --dart-define=APPCHECK_DEBUG_TOKEN="$APPCHECK_DEBUG_TOKEN" && exit 0
+            echo "Derleme denemesi $i başarısız; bekleniyor"; sleep $((i * 60))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
