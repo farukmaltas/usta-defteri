@@ -24,7 +24,7 @@ class DriveBackup extends ChangeNotifier {
   DriveBackup._();
   static final DriveBackup instance = DriveBackup._();
 
-  static const _scope = 'https://www.googleapis.com/auth/drive.appdata';
+  static const scope = 'https://www.googleapis.com/auth/drive.appdata';
   static const _keep = 5;
 
   bool busy = false;
@@ -32,7 +32,7 @@ class DriveBackup extends ChangeNotifier {
 
   Future<Map<String, String>> _headers({bool prompt = false}) async {
     final gs = await googleSignIn();
-    final h = await gs.authorizationClient.authorizationHeaders([_scope], promptIfNecessary: prompt);
+    final h = await gs.authorizationClient.authorizationHeaders([scope], promptIfNecessary: prompt);
     if (h == null) throw StateError('Drive izni verilmedi');
     return h;
   }

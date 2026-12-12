@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'firebase_options.dart';
 import 'google_auth.dart';
+import 'drive_backup.dart';
 import 'store.dart';
 
 /// Firestore ile kayıt bazında iki yönlü eşitleme.
@@ -88,7 +89,8 @@ class CloudSync extends ChangeNotifier {
   Future<void> signIn() async {
     if (!ready) throw StateError(error ?? 'Firebase hazır değil');
     final gs = await googleSignIn();
-    final account = await gs.authenticate();
+    // Drive yedek izni de aynı giriş penceresinde istenir
+    final account = await gs.authenticate(scopeHint: [DriveBackup.scope]);
     final idToken = account.authentication.idToken;
     if (idToken == null) throw StateError('Google kimlik bilgisi alınamadı');
     await FirebaseAuth.instance.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));

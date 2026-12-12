@@ -202,8 +202,8 @@ void main() {
   testWidgets('20 drive yedeği', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
-    await tester.scrollUntilVisible(find.text('Google Drive yedeği'), 300, scrollable: find.byType(Scrollable).first);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
+    await tester.scrollUntilVisible(find.text('Tüm verileri sil'), 300, scrollable: find.byType(Scrollable).first);
+    
     await tester.pumpAndSettle();
     await _shot('20_drive_yedegi');
   });
