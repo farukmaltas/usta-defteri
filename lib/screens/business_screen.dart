@@ -105,15 +105,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
           _field(_owner, l.t('ownerName'), Icons.person_outline, caps: TextCapitalization.words),
           _field(_phone, l.t('phone'), Icons.phone_outlined, keyboard: TextInputType.phone),
           _field(_iban, l.t('iban'), Icons.account_balance_outlined, caps: TextCapitalization.characters),
-          Row(
-            children: [
-              Expanded(child: _field(_currency, l.t('currency'), Icons.currency_lira)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _field(_validity, l.t('quoteValidity'), Icons.timer_outlined, keyboard: TextInputType.number),
-              ),
-            ],
-          ),
+          _field(_currency, l.t('currency'), Icons.currency_lira),
+          _field(_validity, l.t('quoteValidity'), Icons.timer_outlined, keyboard: TextInputType.number),
         ],
       ),
     );
