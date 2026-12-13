@@ -127,7 +127,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final s = store.settings;
     final l = context.l;
     final q = _query.toLowerCase();
-    final list = store.catalog.where((c) => q.isEmpty || c.name.toLowerCase().contains(q)).toList();
+    final list = store.catalog.where((c) => q.isEmpty || matchQuery(_query, [c.name])).toList();
 
     return Scaffold(
       appBar: AppBar(

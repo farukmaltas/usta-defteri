@@ -89,3 +89,37 @@ Future<bool> openUrl(String url) async {
     return false;
   }
 }
+
+
+/// Arama için metni sadeleştirir: Türkçe küçük harf + harf işaretleri kaldırılır
+/// ("Şükrü IŞIK" → "sukru isik"), böylece "sukru" yazınca "Şükrü" bulunur.
+String foldTr(String s) {
+  const map = {
+    'I': 'i', 'İ': 'i', 'ı': 'i', 'i': 'i',
+    'Ş': 's', 'ş': 's', 'Ğ': 'g', 'ğ': 'g', 'Ü': 'u', 'ü': 'u',
+    'Ö': 'o', 'ö': 'o', 'Ç': 'c', 'ç': 'c', 'Â': 'a', 'â': 'a', 'Î': 'i', 'î': 'i', 'Û': 'u', 'û': 'u',
+  };
+  final b = StringBuffer();
+  for (final ch in s.split('')) {
+    b.write(map[ch] ?? ch.toLowerCase());
+  }
+  return b.toString();
+}
+
+/// Sorgudaki her kelime alanlardan birinde geçiyorsa eşleşir ("ahmet kombi").
+/// Telefon için boşluk/tire yok sayılır; "#12" ya da "12" iş numarasını bulur.
+bool matchQuery(String query, Iterable<String?> fields) {
+  final q = foldTr(query.trim());
+  if (q.isEmpty) return true;
+  final hay = fields.where((f) => f != null && f.isNotEmpty).map((f) => foldTr(f!)).join(' \u0001 ');
+  final hayDigits = hay.replaceAll(RegExp(r'[^0-9\u0001]'), '');
+  for (final token in q.split(RegExp(r'\s+'))) {
+    if (token.isEmpty) continue;
+    final digits = token.replaceAll(RegExp(r'[^0-9]'), '');
+    final isNumber = digits.isNotEmpty && digits.length == token.replaceAll(RegExp(r'[#+()\-]'), '').length;
+    if (hay.contains(token)) continue;
+    if (isNumber && digits.length >= 3 && hayDigits.contains(digits)) continue;
+    return false;
+  }
+  return true;
+}

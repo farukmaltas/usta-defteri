@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../pickers.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../store.dart';
@@ -200,20 +201,21 @@ class _JobEditScreenState extends State<JobEditScreen> {
             Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<String?>(
-                    key: ValueKey('cust_$_customerId'),
-                    initialValue: store.customerById(_customerId) == null ? null : _customerId,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: l.t('customer')),
-                    items: [
-                      DropdownMenuItem<String?>(value: null, child: Text(l.t('noCustomer'))),
-                      ...store.customers.map((c) => DropdownMenuItem<String?>(value: c.id, child: Text(c.name))),
-                    ],
-                    onChanged: (v) => setState(() {
-                      _customerId = v;
-                      final c = store.customerById(v);
-                      if (c != null && _address.text.trim().isEmpty) _address.text = c.address;
-                    }),
+                  child: PickerField(
+                    label: l.t('customer'),
+                    icon: Icons.person_outline,
+                    value: store.customerById(_customerId)?.name,
+                    emptyText: l.t('pickCustomerHint'),
+                    onTap: () async {
+                      final r = await pickCustomer(context, selectedId: _customerId);
+                      if (r == null || !mounted) return;
+                      setState(() {
+                        _customerId = r.id;
+                        final c = store.customerById(r.id);
+                        if (c != null && _address.text.trim().isEmpty) _address.text = c.address;
+                      });
+                    },
+                    onClear: () => setState(() => _customerId = null),
                   ),
                 ),
                 IconButton(tooltip: l.t('newCustomer'), onPressed: _addCustomer, icon: const Icon(Icons.person_add)),
@@ -455,7 +457,7 @@ class _MaterialDialogState extends State<MaterialDialog> {
               optionsBuilder: (value) {
                 final q = value.text.trim().toLowerCase();
                 if (q.isEmpty) return const Iterable<CatalogItem>.empty();
-                return catalog.where((c) => c.name.toLowerCase().contains(q)).take(8);
+                return catalog.where((c) => matchQuery(q, [c.name])).take(8);
               },
               onSelected: (c) {
                 if (c.unitPrice > 0) _price.text = formatQty(c.unitPrice);

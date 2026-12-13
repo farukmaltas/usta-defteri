@@ -232,6 +232,16 @@ void main() {
     await _shot('25_usta_hesaplari');
   });
 
+  testWidgets('26 müşteri seçici', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('İşler'));
+    await _tap(tester, find.text('Yeni iş'));
+    await _tap(tester, find.text('Müşteri seçmek için dokunun'));
+    await tester.enterText(find.byType(TextField).last, 'mehmet');
+    await tester.pumpAndSettle();
+    await _shot('26_musteri_secici');
+  });
+
   testWidgets('23 işletmem', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));

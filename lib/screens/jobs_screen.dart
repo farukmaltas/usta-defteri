@@ -46,11 +46,8 @@ class _JobsScreenState extends State<JobsScreen> {
     };
     if (!ok) return false;
     if (_query.isEmpty) return true;
-    final q = _query.toLowerCase();
-    final c = store.customerById(j.customerId);
-    return j.title.toLowerCase().contains(q) ||
-        (c?.name.toLowerCase().contains(q) ?? false) ||
-        j.address.toLowerCase().contains(q);
+    final c0 = store.customerById(j.customerId);
+    return matchQuery(_query, ['#${j.no}', j.title, j.description, j.address, c0?.name, c0?.phone]);
   }
 
   @override
@@ -78,7 +75,7 @@ class _JobsScreenState extends State<JobsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: TextField(
-              decoration: InputDecoration(hintText: l.t('search'), prefixIcon: const Icon(Icons.search), isDense: true),
+              decoration: InputDecoration(hintText: l.t('searchJobHint'), prefixIcon: const Icon(Icons.search), isDense: true),
               onChanged: (v) => setState(() => _query = v.trim()),
             ),
           ),

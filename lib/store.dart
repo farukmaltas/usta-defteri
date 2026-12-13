@@ -8,6 +8,7 @@ import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
+import 'utils.dart' show foldTr;
 
 /// Tüm veriyi telefonda tek bir JSON dosyasında tutar (sunucu yok).
 class AppStore extends ChangeNotifier {
@@ -617,7 +618,7 @@ class AppStore extends ChangeNotifier {
       if (digits.length >= 7 && cd.isNotEmpty && (cd.endsWith(digits.substring(digits.length - 7)))) return c;
     }
     for (final c in customers) {
-      if (c.name.trim().toLowerCase() == name.trim().toLowerCase()) {
+      if (foldTr(c.name.trim()) == foldTr(name.trim())) {
         if (c.phone.isEmpty && phone.isNotEmpty) c.phone = phone;
         return c;
       }

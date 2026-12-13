@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../pickers.dart';
 import '../actions.dart';
 import '../l10n.dart';
 import '../models.dart';
@@ -197,16 +198,16 @@ class _WorkerEntryDialogState extends State<_WorkerEntryDialog> {
               ),
               if (!_payment && widget.jobId == null) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  initialValue: _jobId != null && store.jobById(_jobId!) != null ? _jobId : null,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: l.t('linkedJob')),
-                  items: [
-                    DropdownMenuItem<String?>(value: null, child: Text(l.t('noJob'))),
-                    ...store.jobs.take(100).map((j) => DropdownMenuItem<String?>(
-                        value: j.id, child: Text('#${j.no} ${j.title}', overflow: TextOverflow.ellipsis))),
-                  ],
-                  onChanged: (v) => setState(() => _jobId = v),
+                PickerField(
+                  label: l.t('linkedJob'),
+                  icon: Icons.handyman_outlined,
+                  value: _jobId != null && store.jobById(_jobId!) != null ? jobLabel(store, store.jobById(_jobId!)!) : null,
+                  emptyText: l.t('noJob'),
+                  onTap: () async {
+                    final r = await pickJob(context, selectedId: _jobId);
+                    if (r != null && mounted) setState(() => _jobId = r.id);
+                  },
+                  onClear: () => setState(() => _jobId = null),
                 ),
               ],
               const SizedBox(height: 12),

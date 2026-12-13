@@ -6,6 +6,7 @@ import '../actions.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../store.dart';
+import '../utils.dart' show matchQuery;
 import '../widgets.dart';
 import 'job_detail_screen.dart';
 import 'voice_job.dart';
@@ -34,6 +35,7 @@ class _QuickJobSheet extends StatefulWidget {
 
 class _QuickJobSheetState extends State<_QuickJobSheet> {
   final _name = TextEditingController();
+  final _nameFocus = FocusNode();
   final _phone = TextEditingController();
   final _title = TextEditingController();
   int _day = 0; // 0 bugün, 1 yarın, -1 tarihsiz
@@ -43,6 +45,7 @@ class _QuickJobSheetState extends State<_QuickJobSheet> {
   @override
   void dispose() {
     _name.dispose();
+    _nameFocus.dispose();
     _phone.dispose();
     _title.dispose();
     super.dispose();
@@ -138,10 +141,49 @@ class _QuickJobSheetState extends State<_QuickJobSheet> {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(
-                child: TextField(
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(labelText: l.t('customer'), prefixIcon: const Icon(Icons.person_outline)),
+                // Yazmaya başlayınca kayıtlı müşteriler önerilir; seçilince telefon da dolar
+                child: RawAutocomplete<Customer>(
+                  textEditingController: _name,
+                  focusNode: _nameFocus,
+                  displayStringForOption: (c) => c.name,
+                  optionsBuilder: (v) {
+                    final q = v.text.trim();
+                    if (q.length < 2) return const Iterable<Customer>.empty();
+                    return context.read<AppStore>().customers.where((c) => matchQuery(q, [c.name, c.phone])).take(6);
+                  },
+                  onSelected: (c) {
+                    if (c.phone.isNotEmpty) _phone.text = c.phone;
+                  },
+                  fieldViewBuilder: (ctx, controller, focus, onSubmit) => TextField(
+                    controller: controller,
+                    focusNode: focus,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(labelText: l.t('customer'), prefixIcon: const Icon(Icons.person_outline)),
+                  ),
+                  optionsViewBuilder: (ctx, onSelected, options) => Align(
+                    alignment: Alignment.topLeft,
+                    child: Material(
+                      elevation: 6,
+                      borderRadius: BorderRadius.circular(12),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 260, maxWidth: 320),
+                        child: ListView(
+                          padding: EdgeInsets.zero,
+                          shrinkWrap: true,
+                          children: [
+                            for (final c in options)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.person_outline),
+                                title: Text(c.name),
+                                subtitle: c.phone.isEmpty ? null : Text(c.phone),
+                                onTap: () => onSelected(c),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
