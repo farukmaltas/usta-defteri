@@ -13,17 +13,16 @@ import '../cloud_sync.dart';
 import '../l10n.dart';
 import '../models.dart';
 import '../store.dart';
+import '../manage_actions.dart';
 import '../utils.dart';
 import '../widgets.dart';
 
 /// İş bilgisini yapay zekâya bağlam olarak verir.
 String jobContextText(AppStore store, Job job) {
-  final c = store.customerById(job.customerId);
   final l = L10n(store.settings.languageCode);
   return [
     '${l.t('jobTitle')}: ${job.title}',
     if (job.description.isNotEmpty) '${l.t('description')}: ${job.description}',
-    if (c?.address.isNotEmpty ?? false) '${l.t('address')}: ${c!.address}',
     if (job.materials.isNotEmpty)
       '${l.t('materials')}: ${job.materials.map((m) => '${m.name} ${qtyWithUnit(l, m.qty, m.unit)}').join(', ')}',
   ].join('\n');
@@ -143,6 +142,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       setState(() => _error = l.t('aiUnavailable'));
       return;
     }
+    if (!await ensureAiConsent(context) || !mounted) return;
     if (!store.useAiQuota(dailyLimit)) {
       setState(() => _error = l.t('aiLimit', {'n': '$dailyLimit'}));
       return;

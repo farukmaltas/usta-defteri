@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../actions.dart';
 import '../ai_assist.dart';
+import '../manage_actions.dart';
 import '../cloud_sync.dart';
 import '../l10n.dart';
 import '../models.dart';
@@ -58,6 +59,7 @@ class _AiPhotoScreenState extends State<AiPhotoScreen> {
       setState(() => _error = l.t('aiUnavailable'));
       return;
     }
+    if (!await ensureAiConsent(context) || !mounted) return;
     if (!store.useAiQuota(dailyLimit)) {
       setState(() => _error = l.t('aiLimit', {'n': '$dailyLimit'}));
       return;

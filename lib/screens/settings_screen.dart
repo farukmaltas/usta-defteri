@@ -262,6 +262,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const IconBadge(Icons.privacy_tip_outlined, AppColors.blue),
+            title: Text(l.t('privacyPolicy')),
+            trailing: const Icon(Icons.open_in_new, size: 18),
+            onTap: () => openUrl(privacyPolicyUrl),
+          ),
           ListenableBuilder(
             listenable: CloudSync.instance,
             builder: (context, _) => Text(
@@ -381,6 +388,16 @@ class CloudAccountCard extends StatelessWidget {
                 if (u != null) ...[
                   const Divider(height: 24),
                   const DriveBackupSection(),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: AppColors.red, padding: EdgeInsets.zero),
+                      onPressed: () => _deleteCloudAccount(context),
+                      icon: const Icon(Icons.person_remove_outlined, size: 18),
+                      label: Text(l.t('deleteCloudAccount')),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 6),
                 Text(l.t('cloudPhotosNote'), style: Theme.of(context).textTheme.bodySmall),
@@ -522,5 +539,25 @@ class DriveBackupSection extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+
+/// Google Play gereği: bulut hesabı ve buluttaki tüm veriler kalıcı silinir (telefondakiler kalır).
+Future<void> _deleteCloudAccount(BuildContext context) async {
+  final l = context.l;
+  final messenger = ScaffoldMessenger.of(context);
+  if (!await confirmDialog(context, l.t('deleteCloudAccountWarn'))) return;
+  if (!context.mounted || !await confirmDialog(context, l.t('deleteCloudAccountSure'))) return;
+  messenger.showSnackBar(SnackBar(content: Text(l.t('deleteCloudAccountWorking'))));
+  try {
+    await CloudSync.instance.deleteCloudAccount();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(l.t('deleteCloudAccountDone'))));
+  } catch (e) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('${l.t('deleteCloudAccountFailed')} ($e)')));
   }
 }

@@ -81,3 +81,11 @@ Future<bool> callPhone(String phone) async {
     return false;
   }
 }
+
+Future<bool> openUrl(String url) async {
+  try {
+    return await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
+}

@@ -7,6 +7,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../actions.dart';
+import '../cloud_sync.dart';
 import '../l10n.dart';
 import '../store.dart';
 import '../widgets.dart';
@@ -145,6 +146,45 @@ class _LockScreenState extends State<LockScreen> with WidgetsBindingObserver {
     }
   }
 
+  String? _resetMsg;
+  bool _resetting = false;
+
+  /// PIN unutuldu: bulutta giriş yapılmış Google hesabıyla doğrulanınca kilit kapatılır.
+  Future<void> _forgotPin() async {
+    final l = context.l;
+    final sync = CloudSync.instance;
+    final email = sync.user?.email;
+    if (email == null) {
+      setState(() => _resetMsg = l.t('pinResetNoCloud'));
+      return;
+    }
+    setState(() {
+      _resetting = true;
+      _resetMsg = null;
+    });
+    LockScreen.authenticating = true; // hesap seçici açılırken kilit yeniden tetiklenmesin
+    try {
+      final ok = await sync.verifyGoogleAccount();
+      if (!mounted) return;
+      if (ok) {
+        final store = context.read<AppStore>();
+        store.settings
+          ..lockEnabled = false
+          ..pinHash = '';
+        store.saveSettings();
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l.t('pinResetDone'))));
+        widget.onUnlocked();
+      } else {
+        setState(() => _resetMsg = l.t('pinResetWrongAccount', {'email': email}));
+      }
+    } catch (e) {
+      if (mounted) setState(() => _resetMsg = '${l.t('pinResetFailed')} ($e)');
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+      Future.delayed(const Duration(milliseconds: 800), () => LockScreen.authenticating = false);
+    }
+  }
+
   void _press(String d) {
     if (_pin.length >= 6) return;
     HapticFeedback.selectionClick();
@@ -191,6 +231,7 @@ class _LockScreenState extends State<LockScreen> with WidgetsBindingObserver {
       backgroundColor: AppColors.navy,
       body: SafeArea(
         child: Center(
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -236,7 +277,25 @@ class _LockScreenState extends State<LockScreen> with WidgetsBindingObserver {
                   }),
                 ],
               ),
+              const SizedBox(height: 8),
+              _resetting
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                    )
+                  : TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: Colors.white70),
+                      onPressed: _forgotPin,
+                      icon: const Icon(Icons.help_outline, size: 18),
+                      label: Text(l.t('forgotPin')),
+                    ),
+              if (_resetMsg != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 4),
+                  child: Text(_resetMsg!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.amber)),
+                ),
             ],
+          ),
           ),
         ),
       ),

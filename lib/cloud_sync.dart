@@ -103,6 +103,64 @@ class CloudSync extends ChangeNotifier {
     await FirebaseAuth.instance.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
   }
 
+  /// Telefondaki Google hesabını seçtirir; buluta giriş yapılan hesapla aynıysa true.
+  Future<bool> verifyGoogleAccount() async {
+    final u = user;
+    if (u == null) return false;
+    final gs = await googleSignIn();
+    final account = await gs.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null) return false;
+    // Kimliği Firebase'e de doğrulat (sahte hesap seçimine karşı)
+    final cred = await u.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+    return cred.user?.uid == u.uid;
+  }
+
+  /// Google Play gereği: buluttaki tüm veriler, Drive yedekleri ve hesap kalıcı olarak silinir.
+  /// Telefondaki veriler silinmez.
+  Future<void> deleteCloudAccount() async {
+    final u = user;
+    if (u == null) return;
+    _stop();
+    _debounce?.cancel();
+    // 1) Kimliği tazele (Firebase, hesap silmek için yakın zamanda giriş ister)
+    final gs = await googleSignIn();
+    final account = await gs.authenticate(scopeHint: [DriveBackup.scope]);
+    final idToken = account.authentication.idToken;
+    if (idToken == null) throw StateError('Google kimlik bilgisi alınamadı');
+    await u.reauthenticateWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+    // 2) Buluttaki kayıtlar
+    final root = _root(u.uid);
+    for (final c in [...AppStore.syncCollections, 'meta']) {
+      while (true) {
+        final snap = await root.collection(c).limit(400).get(const GetOptions(source: Source.server));
+        if (snap.docs.isEmpty) break;
+        final batch = FirebaseFirestore.instance.batch();
+        for (final d in snap.docs) {
+          batch.delete(d.reference);
+        }
+        await batch.commit();
+      }
+    }
+    // 3) Drive yedekleri
+    try {
+      await DriveBackup.instance.deleteAll();
+    } catch (e) {
+      debugPrint('Drive yedekleri silinemedi: $e');
+    }
+    final store = _store;
+    if (store != null) DriveBackup.instance.disable(store);
+    // 4) Hesap
+    await u.delete();
+    _last = {};
+    lastSync = null;
+    await _saveState();
+    try {
+      await GoogleSignIn.instance.disconnect(); // verilen izinler de geri alınır
+    } catch (_) {}
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     if (!ready) return;
     _stop();

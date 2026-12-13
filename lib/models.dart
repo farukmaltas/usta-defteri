@@ -258,6 +258,7 @@ class AppSettings {
   int lockTimeoutMin; // arka planda kaç dakika sonra kilitlensin (0 = hemen)
   String aiQuotaDay; // yyyy-mm-dd
   int aiQuotaCount;
+  bool aiConsent; // yapay zekâya veri gönderimi bilgilendirmesi onaylandı
   bool driveEnabled; // günlük otomatik Drive yedeği
   String driveLastBackup; // ISO tarih
   int driveLastSize;
@@ -284,6 +285,7 @@ class AppSettings {
     this.lockTimeoutMin = 5,
     this.aiQuotaDay = '',
     this.aiQuotaCount = 0,
+    this.aiConsent = false,
     this.driveEnabled = false,
     this.driveLastBackup = '',
     this.driveLastSize = 0,
@@ -311,6 +313,7 @@ class AppSettings {
         'lockTimeoutMin': lockTimeoutMin,
         'aiQuotaDay': aiQuotaDay,
         'aiQuotaCount': aiQuotaCount,
+        'aiConsent': aiConsent,
         'driveEnabled': driveEnabled,
         'driveLastBackup': driveLastBackup,
         'driveLastSize': driveLastSize,
@@ -338,6 +341,7 @@ class AppSettings {
         lockTimeoutMin: (j['lockTimeoutMin'] as num?)?.toInt() ?? 5,
         aiQuotaDay: j['aiQuotaDay'] as String? ?? '',
         aiQuotaCount: (j['aiQuotaCount'] as num?)?.toInt() ?? 0,
+        aiConsent: j['aiConsent'] as bool? ?? false,
         driveEnabled: j['driveEnabled'] as bool? ?? false,
         driveLastBackup: j['driveLastBackup'] as String? ?? '',
         driveLastSize: (j['driveLastSize'] as num?)?.toInt() ?? 0,

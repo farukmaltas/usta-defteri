@@ -272,3 +272,32 @@ Future<bool?> askRestoreMode(BuildContext context) async {
   }
   return mode;
 }
+
+
+const privacyPolicyUrl = 'https://farukmaltas.github.io/usta-defteri/gizlilik.html';
+
+/// Yapay zekâ ilk kez kullanılırken: hangi verinin Google'a gittiğini açıkça söyler (KVKK / Google Play).
+Future<bool> ensureAiConsent(BuildContext context) async {
+  final store = context.read<AppStore>();
+  if (store.settings.aiConsent) return true;
+  final l = context.l;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.privacy_tip_outlined, size: 36),
+      title: Text(l.t('aiConsentTitle')),
+      content: SingleChildScrollView(child: Text(l.t('aiConsentBody'))),
+      actions: [
+        TextButton(onPressed: () => openUrl(privacyPolicyUrl), child: Text(l.t('privacyPolicy'))),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.t('cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.t('aiConsentAccept'))),
+      ],
+    ),
+  );
+  if (ok == true) {
+    store.settings.aiConsent = true;
+    store.saveSettings();
+    return true;
+  }
+  return false;
+}

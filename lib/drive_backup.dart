@@ -144,6 +144,14 @@ class DriveBackup extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Uygulamanın Drive'daki tüm yedeklerini siler (hesap silme).
+  Future<void> deleteAll() async {
+    final h = await _headers(prompt: true);
+    for (final f in await _list(h)) {
+      await http.delete(Uri.parse('https://www.googleapis.com/drive/v3/files/${f.id}'), headers: h);
+    }
+  }
+
   /// Seçilen Drive yedeğini indirip geri yükler (mevcut verinin yerine geçer).
   Future<void> restore(AppStore store, DriveFile f, {bool merge = false}) async {
     busy = true;
