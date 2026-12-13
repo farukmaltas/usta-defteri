@@ -81,7 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               leading: const IconBadge(Icons.inventory_2_outlined, AppColors.teal),
               title: Text(l.t('catalog')),
-              subtitle: Text(l.t('catalogHint')),
+              subtitle: Text(l.t('catalogShort')),
               trailing: _Count(store.catalog.length),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogScreen())),
             ),
