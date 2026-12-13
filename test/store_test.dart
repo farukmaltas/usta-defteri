@@ -24,7 +24,13 @@ void main() {
     store = AppStore()..attachDirectory(dir);
   });
 
-  tearDown(() => dir.delete(recursive: true));
+  tearDown(() async {
+    // Arka planda süren kaydetme bitsin; geçici klasör silinemezse testi bozmasın
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    try {
+      await dir.delete(recursive: true);
+    } catch (_) {}
+  });
 
   Future<String> writeBackup(Map<String, dynamic> m) async {
     final f = File('${dir.path}/yedek.json');
