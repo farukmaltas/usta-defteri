@@ -64,7 +64,7 @@ jobs:
         run: |
           # Maven/Google sunucularındaki geçici indirme hatalarına karşı 3 deneme
           for i in 1 2 3; do
-            flutter build apk --release --dart-define=APPCHECK_DEBUG_TOKEN="$APPCHECK_DEBUG_TOKEN" && exit 0
+            flutter build apk --release --build-number=${{ github.run_number }} --dart-define=APPCHECK_DEBUG_TOKEN="$APPCHECK_DEBUG_TOKEN" && exit 0
             echo "Derleme denemesi $i başarısız; bekleniyor"; sleep $((i * 60))
           done
           exit 1
@@ -73,6 +73,27 @@ jobs:
         with:
           name: usta-defteri-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      # ---- Google Play paketi (AAB) ----
+      # Yalnızca elle çalıştırıldığında ("Run workflow") ya da commit mesajında [aab] varsa derlenir.
+      # Test anahtarı (App Check debug token) EKLENMEZ: Play sürümü yalnızca Play Integrity kullanır.
+      - name: Google Play paketi (AAB) derle
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[aab]')
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          test -f android/app/upload-keystore.jks || { echo "İmza anahtarı yok, AAB derlenmez"; exit 1; }
+          for i in 1 2 3; do
+            flutter build appbundle --release --build-number=${{ github.run_number }} && exit 0
+            echo "Derleme denemesi $i başarısız; bekleniyor"; sleep $((i * 60))
+          done
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[aab]')
+        with:
+          name: usta-defteri-play-aab
+          path: build/app/outputs/bundle/release/app-release.aab
 
       - name: Ekran görüntüleri
         if: github.event_name == 'push'

@@ -256,6 +256,8 @@ class CloudSync extends ChangeNotifier {
     if (store == null) return;
     final last = _last[c] ??= {};
     final changes = <(String, String, Map<String, dynamic>?)>[];
+    final merged = <String, String>{}; // birleştirilen iş → bulut sürümünün özeti
+    Map<String, Map<String, dynamic>>? localMap;
     for (final ch in snap.docChanges) {
       final doc = ch.doc;
       if (doc.metadata.hasPendingWrites) continue; // kendi yazdığımız, henüz onaylanmamış
@@ -270,6 +272,16 @@ class CloudSync extends ChangeNotifier {
       final data = Map<String, dynamic>.from(raw);
       final h = _hash(data);
       if (last[id] == h) continue; // zaten bizde aynısı var
+      // Bu telefonda da değişmiş (henüz gönderilmemiş) bir iş: üstüne yazma, birleştir
+      if (c == 'jobs' && last[id] != null) {
+        localMap ??= store.collectionMap(c);
+        final local = localMap[id];
+        if (local != null && _hash(local) != last[id]) {
+          changes.add((c, id, AppStore.mergeJobJson(data, local)));
+          merged[id] = h;
+          continue;
+        }
+      }
       changes.add((c, id, data));
       last[id] = h;
     }
@@ -295,7 +307,14 @@ class CloudSync extends ChangeNotifier {
       // Uygulanan kayıtların yerel hâlinin özetini sakla (temsil farklarına karşı)
       final local = store.collectionMap(c);
       for (final (_, id, d) in changes) {
-        if (d != null && local.containsKey(id)) last[id] = _hash(local[id]);
+        if (d != null && local.containsKey(id) && !merged.containsKey(id)) last[id] = _hash(local[id]);
+      }
+      // Birleştirilen işler: "bulutta bu var" olarak işaretlenir, birleşik hâli buluta gönderilir
+      if (merged.isNotEmpty) {
+        last.addAll(merged);
+        _dirty = true;
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(seconds: 2), push);
       }
       _touch();
     }

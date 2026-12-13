@@ -72,4 +72,27 @@ void main() {
     store.refundAiQuota();
     expect(store.useAiQuota(1), isTrue);
   });
+
+  test('iki telefonda eklenen ödemeler birleşir', () {
+    final remote = {
+      'id': 'j1',
+      'title': 'Kombi',
+      'payments': [
+        {'id': 'pA', 'amount': 500, 'date': '2026-12-10T10:00:00.000'},
+      ],
+      'beforePhotos': ['a.jpg'],
+    };
+    final local = {
+      'id': 'j1',
+      'title': 'Kombi (eski)',
+      'payments': [
+        {'id': 'pB', 'amount': 300, 'date': '2026-12-11T10:00:00.000'},
+      ],
+      'beforePhotos': ['b.jpg'],
+    };
+    final m = AppStore.mergeJobJson(remote, local);
+    expect((m['payments'] as List).map((p) => (p as Map)['id']), ['pA', 'pB']);
+    expect(m['title'], 'Kombi');
+    expect(m['beforePhotos'], ['a.jpg', 'b.jpg']);
+  });
 }

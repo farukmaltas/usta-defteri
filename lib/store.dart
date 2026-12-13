@@ -485,6 +485,29 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  /// Aynı iş iki telefonda değiştiyse: bulut sürümü esas alınır, ama bu telefonda
+  /// eklenip henüz gönderilmemiş ödemeler ve fotoğraflar KAYBOLMAZ (birleştirilir).
+  static Map<String, dynamic> mergeJobJson(Map<String, dynamic> remote, Map<String, dynamic> local) {
+    final out = Map<String, dynamic>.from(remote);
+    final rp = ((remote['payments'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final ids = {for (final p in rp) p['id']};
+    for (final e in (local['payments'] as List?) ?? []) {
+      final p = Map<String, dynamic>.from(e as Map);
+      if (!ids.contains(p['id'])) rp.add(p);
+    }
+    rp.sort((a, b) => '${a['date']}'.compareTo('${b['date']}'));
+    out['payments'] = rp;
+    for (final k in ['beforePhotos', 'afterPhotos']) {
+      final list = [...((remote[k] as List?) ?? []).map((e) => '$e')];
+      for (final e in (local[k] as List?) ?? []) {
+        if (!list.contains('$e')) list.add('$e');
+      }
+      out[k] = list;
+    }
+    out['signature'] ??= local['signature'];
+    return out;
+  }
+
   /// Buluttan gelen değişiklikleri tek seferde uygular (data null = silindi).
   void applyRemoteBatch(List<(String, String, Map<String, dynamic>?)> changes, {Map<String, dynamic>? sharedSettings}) {
     for (final (c, id, d) in changes) {
