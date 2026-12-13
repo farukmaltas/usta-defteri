@@ -200,13 +200,18 @@ void main() {
     await _shot('08_ayarlar');
   });
 
-  testWidgets('20 ayarlar alt kısım', (tester) async {
+  testWidgets('20 genel ayarlar', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
-    await tester.scrollUntilVisible(find.byType(CyberCredit), 300, scrollable: find.byType(Scrollable).first);
-    
-    await tester.pumpAndSettle();
-    await _shot('20_drive_yedegi');
+    await _tap(tester, find.text('Genel ayarlar'));
+    await _shot('20_genel_ayarlar');
+  });
+
+  testWidgets('23 işletmem', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.text('İşletmem'));
+    await _shot('23_isletmem');
   });
 
   testWidgets('21 iş hızlı işlemler', (tester) async {
@@ -220,9 +225,8 @@ void main() {
   testWidgets('22 yardım', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
-    await tester.scrollUntilVisible(find.text('Yardım'), 300, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Yardım'));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Yardım ve destek'));
+    await _tap(tester, find.text('Yardım'));
     await tester.tap(find.text('İş ve teklif oluşturma'));
     await tester.pumpAndSettle();
     await _shot('22_yardim');
@@ -231,6 +235,7 @@ void main() {
   testWidgets('09 işletme bilgileri', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.text('İşletmem'));
     await _tap(tester, find.text('İşletme bilgileri'));
     await _shot('09_isletme_bilgileri');
   });
@@ -256,7 +261,8 @@ void main() {
   testWidgets('14 çalışanlar', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
-    await _scrollTap(tester, find.text('Çalışanlar'));
+    await _tap(tester, find.text('İşletmem'));
+    await _tap(tester, find.text('Çalışanlar'));
     await _shot('14_calisanlar');
   });
 

@@ -38,56 +38,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
         children: [
-          // ================= İŞLETMEM =================
-          _Group(title: l.t('grpBusiness'), children: [
-            ListTile(
-              leading: const IconBadge(Icons.storefront_outlined, AppColors.navy),
-              title: Text(l.t('settingsBusiness'), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(
-                s.businessName.isEmpty
-                    ? l.t('settingsBusinessHint')
-                    : [s.businessName, s.phone].where((e) => e.isNotEmpty).join(' • '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessInfoScreen())),
-            ),
-            ListTile(
-              leading: s.hasLogo
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.file(store.logoFile, width: 40, height: 40, fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
-                    )
-                  : const IconBadge(Icons.image_outlined, AppColors.purple),
-              title: Text(l.t('logo')),
-              subtitle: Text(s.hasLogo ? l.t('logoChange') : l.t('logoHint')),
-              trailing: s.hasLogo
-                  ? IconButton(tooltip: l.t('logoRemove'), icon: const Icon(Icons.close), onPressed: store.removeLogo)
-                  : const Icon(Icons.chevron_right),
-              onTap: () async {
-                final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800);
-                if (x != null) await store.setLogo(x.path);
-              },
-            ),
-            ListTile(
-              leading: const IconBadge(Icons.engineering_outlined, AppColors.orange),
-              title: Text(l.t('workers')),
-              subtitle: Text(l.t('workersHint')),
-              trailing: _Count(store.workers.length),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WorkersScreen())),
-            ),
-            ListTile(
-              leading: const IconBadge(Icons.inventory_2_outlined, AppColors.teal),
-              title: Text(l.t('catalog')),
-              subtitle: Text(l.t('catalogShort')),
-              trailing: _Count(store.catalog.length),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogScreen())),
-            ),
-          ]),
-
-          // ================= PRO =================
+          // ================= ÜYELİK (en üstte) =================
           _Group(title: l.t('grpPro'), children: [
             ListTile(
               leading: const IconBadge(Icons.workspace_premium, AppColors.amber),
@@ -100,214 +51,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
 
-          // ================= HESAP VE YEDEKLEME =================
-          _GroupTitle(l.t('grpAccount')),
-          const CloudAccountCard(),
-          const SizedBox(height: 10),
+          // ================= MENÜLER =================
+          _GroupTitle(l.t('grpMenus')),
           Card(
             margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    const IconBadge(Icons.phone_android, AppColors.blue),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(l.t('backupLocalTitle'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                        Text(l.t('backupHint'), style: Theme.of(context).textTheme.bodySmall),
-                      ]),
-                    ),
-                  ]),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
-                        onPressed: () async {
-                          try {
-                            final bytes = await store.createBackupZip();
-                            final path = await FilePicker.platform.saveFile(
-                              dialogTitle: l.t('backupDownload'),
-                              fileName: store.backupZipName,
-                              bytes: bytes,
-                            );
-                            if (path != null && context.mounted) showSnack(context, l.t('backupSaved'));
-                          } catch (e) {
-                            if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
-                          }
-                        },
-                        icon: const Icon(Icons.download),
-                        label: Text(l.t('backupDownload')),
-                      ),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: AppColors.green),
-                        onPressed: () async {
-                          try {
-                            final f = await store.createBackupZipFile();
-                            await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: f.uri.pathSegments.last));
-                          } catch (e) {
-                            if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
-                          }
-                        },
-                        icon: const Icon(Icons.share),
-                        label: Text(l.t('backupShare')),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          try {
-                            final r = await FilePicker.platform.pickFiles(type: FileType.any);
-                            final path = r?.files.single.path;
-                            if (path == null || !context.mounted) return;
-                            final merge = await askRestoreMode(context);
-                            if (merge == null) return;
-                            await store.restoreBackup(path, merge: merge);
-                            if (context.mounted) showSnack(context, l.t('backupRestored'));
-                          } catch (e) {
-                            if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
-                          }
-                        },
-                        icon: const Icon(Icons.restore),
-                        label: Text(l.t('backupRestore')),
-                      ),
-                    ],
-                  ),
-                ],
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: [
+              _MenuTile(
+                icon: Icons.storefront_outlined,
+                color: AppColors.navy,
+                title: l.t('grpBusiness'),
+                subtitle: s.businessName.isEmpty ? l.t('menuBusinessHint') : s.businessName,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessMenuScreen())),
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // ================= UYGULAMA =================
-          _Group(title: l.t('grpApp'), children: [
-            ListTile(
-              leading: const IconBadge(Icons.language, AppColors.blue),
-              title: Text(l.t('language')),
-              trailing: DropdownButton<String>(
-                value: s.languageCode,
-                underline: const SizedBox(),
-                items: L10n.supported
-                    .map((c) => DropdownMenuItem(value: c, child: Text(L10n.languageNames[c] ?? c)))
-                    .toList(),
-                onChanged: (v) {
-                  if (v == null) return;
-                  s.languageCode = v;
-                  store.saveSettings();
-                },
-              ),
-            ),
-            ListTile(
-              leading: const IconBadge(Icons.dark_mode_outlined, AppColors.navy),
-              title: Text(l.t('theme')),
-              trailing: DropdownButton<String>(
-                value: s.themeMode,
-                underline: const SizedBox(),
-                items: [
-                  DropdownMenuItem(value: 'system', child: Text(l.t('themeSystem'))),
-                  DropdownMenuItem(value: 'light', child: Text(l.t('themeLight'))),
-                  DropdownMenuItem(value: 'dark', child: Text(l.t('themeDark'))),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  s.themeMode = v;
-                  store.saveSettings();
-                },
-              ),
-            ),
-            SwitchListTile(
-              secondary: const IconBadge(Icons.notifications_outlined, AppColors.red),
-              title: Text(l.t('notifications')),
-              subtitle: Text(l.t('notificationsHint')),
-              value: s.notificationsEnabled,
-              onChanged: (v) async {
-                s.notificationsEnabled = v;
-                store.saveSettings();
-                if (v) await Reminders.requestPermission();
-              },
-            ),
-          ]),
-
-          // ================= GÜVENLİK =================
-          _Group(title: l.t('grpSecurity'), children: [
-            SwitchListTile(
-              secondary: const IconBadge(Icons.lock_outline, AppColors.navy),
-              title: Text(l.t('appLock')),
-              subtitle: Text(l.t('appLockHint')),
-              value: s.lockEnabled && s.pinHash.isNotEmpty,
-              onChanged: (v) async {
-                if (v) {
-                  await setupPin(context);
-                } else {
-                  s.lockEnabled = false;
-                  store.saveSettings();
-                }
-              },
-            ),
-            if (s.lockEnabled && s.pinHash.isNotEmpty) ...[
-              SwitchListTile(
-                contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                title: Text(l.t('lockBiometric')),
-                value: s.lockBiometric,
-                onChanged: (v) {
-                  s.lockBiometric = v;
-                  store.saveSettings();
-                },
-              ),
-              ListTile(
-                contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                title: Text(l.t('lockAfter')),
-                trailing: DropdownButton<int>(
-                  value: s.lockTimeoutMin,
-                  underline: const SizedBox(),
-                  items: [0, 1, 5, 15, 30]
-                      .map((m) => DropdownMenuItem(value: m, child: Text(m == 0 ? l.t('lockNow') : l.t('lockMin', {'n': '$m'}))))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    s.lockTimeoutMin = v;
-                    store.saveSettings();
-                  },
+              const Divider(height: 1, indent: 72),
+              ListenableBuilder(
+                listenable: CloudSync.instance,
+                builder: (context, _) => _MenuTile(
+                  icon: Icons.tune,
+                  color: AppColors.blue,
+                  title: l.t('grpGeneral'),
+                  subtitle: l.t('menuGeneralHint'),
+                  badge: CloudSync.instance.user == null ? null : Icons.cloud_done_outlined,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GeneralSettingsScreen())),
                 ),
               ),
-              ListTile(
-                contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                title: Text(l.t('changePin')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => setupPin(context),
+              const Divider(height: 1, indent: 72),
+              _MenuTile(
+                icon: Icons.support_agent,
+                color: AppColors.green,
+                title: l.t('grpSupport'),
+                subtitle: l.t('menuSupportHint'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
               ),
-            ],
-          ]),
-
-          // ================= YARDIM VE DESTEK =================
-          _Group(title: l.t('grpSupport'), children: [
-            ListTile(
-              leading: const IconBadge(Icons.help_outline, AppColors.green),
-              title: Text(l.t('help')),
-              subtitle: Text(l.t('helpHint')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
-            ),
-            ListTile(
-              leading: const IconBadge(Icons.privacy_tip_outlined, AppColors.blue),
-              title: Text(l.t('privacyPolicy')),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => openUrl(privacyPolicyUrl),
-            ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ListenableBuilder(
-              listenable: CloudSync.instance,
-              builder: (context, _) => Text(
-                CloudSync.instance.user == null ? l.t('about') : l.t('aboutCloud'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
+            ]),
           ),
+          const SizedBox(height: 16),
           const SizedBox(height: 8),
           const CyberCredit(),
         ],
@@ -628,7 +407,7 @@ class _Group extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _GroupTitle(title),
+        if (title.isNotEmpty) _GroupTitle(title) else const SizedBox(height: 8),
         Card(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: Column(children: items)),
         const SizedBox(height: 8),
       ],
@@ -652,4 +431,347 @@ class _Count extends StatelessWidget {
           ),
         const Icon(Icons.chevron_right),
       ]);
+}
+
+
+class BusinessMenuScreen extends StatelessWidget {
+  const BusinessMenuScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final s = store.settings;
+    final l = context.l;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.t('grpBusiness'))),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          // ================= İŞLETMEM =================
+          _Group(title: '', children: [
+            ListTile(
+              leading: const IconBadge(Icons.storefront_outlined, AppColors.navy),
+              title: Text(l.t('settingsBusiness'), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(
+                s.businessName.isEmpty
+                    ? l.t('settingsBusinessHint')
+                    : [s.businessName, s.phone].where((e) => e.isNotEmpty).join(' • '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessInfoScreen())),
+            ),
+            ListTile(
+              leading: s.hasLogo
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(store.logoFile, width: 40, height: 40, fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
+                    )
+                  : const IconBadge(Icons.image_outlined, AppColors.purple),
+              title: Text(l.t('logo')),
+              subtitle: Text(s.hasLogo ? l.t('logoChange') : l.t('logoHint')),
+              trailing: s.hasLogo
+                  ? IconButton(tooltip: l.t('logoRemove'), icon: const Icon(Icons.close), onPressed: store.removeLogo)
+                  : const Icon(Icons.chevron_right),
+              onTap: () async {
+                final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800);
+                if (x != null) await store.setLogo(x.path);
+              },
+            ),
+            ListTile(
+              leading: const IconBadge(Icons.engineering_outlined, AppColors.orange),
+              title: Text(l.t('workers')),
+              subtitle: Text(l.t('workersHint')),
+              trailing: _Count(store.workers.length),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WorkersScreen())),
+            ),
+            ListTile(
+              leading: const IconBadge(Icons.inventory_2_outlined, AppColors.teal),
+              title: Text(l.t('catalog')),
+              subtitle: Text(l.t('catalogShort')),
+              trailing: _Count(store.catalog.length),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogScreen())),
+            ),
+          ]),
+
+        ],
+      ),
+    );
+  }
+}
+
+
+class GeneralSettingsScreen extends StatelessWidget {
+  const GeneralSettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final s = store.settings;
+    final l = context.l;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.t('grpGeneral'))),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          // ================= HESAP VE YEDEKLEME =================
+          _GroupTitle(l.t('grpAccount')),
+          const CloudAccountCard(),
+          const SizedBox(height: 10),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const IconBadge(Icons.phone_android, AppColors.blue),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(l.t('backupLocalTitle'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(l.t('backupHint'), style: Theme.of(context).textTheme.bodySmall),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
+                        onPressed: () async {
+                          try {
+                            final bytes = await store.createBackupZip();
+                            final path = await FilePicker.platform.saveFile(
+                              dialogTitle: l.t('backupDownload'),
+                              fileName: store.backupZipName,
+                              bytes: bytes,
+                            );
+                            if (path != null && context.mounted) showSnack(context, l.t('backupSaved'));
+                          } catch (e) {
+                            if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                          }
+                        },
+                        icon: const Icon(Icons.download),
+                        label: Text(l.t('backupDownload')),
+                      ),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.green),
+                        onPressed: () async {
+                          try {
+                            final f = await store.createBackupZipFile();
+                            await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: f.uri.pathSegments.last));
+                          } catch (e) {
+                            if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                          }
+                        },
+                        icon: const Icon(Icons.share),
+                        label: Text(l.t('backupShare')),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          try {
+                            final r = await FilePicker.platform.pickFiles(type: FileType.any);
+                            final path = r?.files.single.path;
+                            if (path == null || !context.mounted) return;
+                            final merge = await askRestoreMode(context);
+                            if (merge == null) return;
+                            await store.restoreBackup(path, merge: merge);
+                            if (context.mounted) showSnack(context, l.t('backupRestored'));
+                          } catch (e) {
+                            if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                          }
+                        },
+                        icon: const Icon(Icons.restore),
+                        label: Text(l.t('backupRestore')),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          // ================= UYGULAMA =================
+          _Group(title: l.t('grpApp'), children: [
+            ListTile(
+              leading: const IconBadge(Icons.language, AppColors.blue),
+              title: Text(l.t('language')),
+              trailing: DropdownButton<String>(
+                value: s.languageCode,
+                underline: const SizedBox(),
+                items: L10n.supported
+                    .map((c) => DropdownMenuItem(value: c, child: Text(L10n.languageNames[c] ?? c)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  s.languageCode = v;
+                  store.saveSettings();
+                },
+              ),
+            ),
+            ListTile(
+              leading: const IconBadge(Icons.dark_mode_outlined, AppColors.navy),
+              title: Text(l.t('theme')),
+              trailing: DropdownButton<String>(
+                value: s.themeMode,
+                underline: const SizedBox(),
+                items: [
+                  DropdownMenuItem(value: 'system', child: Text(l.t('themeSystem'))),
+                  DropdownMenuItem(value: 'light', child: Text(l.t('themeLight'))),
+                  DropdownMenuItem(value: 'dark', child: Text(l.t('themeDark'))),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  s.themeMode = v;
+                  store.saveSettings();
+                },
+              ),
+            ),
+            SwitchListTile(
+              secondary: const IconBadge(Icons.notifications_outlined, AppColors.red),
+              title: Text(l.t('notifications')),
+              subtitle: Text(l.t('notificationsHint')),
+              value: s.notificationsEnabled,
+              onChanged: (v) async {
+                s.notificationsEnabled = v;
+                store.saveSettings();
+                if (v) await Reminders.requestPermission();
+              },
+            ),
+          ]),
+
+          // ================= GÜVENLİK =================
+          _Group(title: l.t('grpSecurity'), children: [
+            SwitchListTile(
+              secondary: const IconBadge(Icons.lock_outline, AppColors.navy),
+              title: Text(l.t('appLock')),
+              subtitle: Text(l.t('appLockHint')),
+              value: s.lockEnabled && s.pinHash.isNotEmpty,
+              onChanged: (v) async {
+                if (v) {
+                  await setupPin(context);
+                } else {
+                  s.lockEnabled = false;
+                  store.saveSettings();
+                }
+              },
+            ),
+            if (s.lockEnabled && s.pinHash.isNotEmpty) ...[
+              SwitchListTile(
+                contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                title: Text(l.t('lockBiometric')),
+                value: s.lockBiometric,
+                onChanged: (v) {
+                  s.lockBiometric = v;
+                  store.saveSettings();
+                },
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                title: Text(l.t('lockAfter')),
+                trailing: DropdownButton<int>(
+                  value: s.lockTimeoutMin,
+                  underline: const SizedBox(),
+                  items: [0, 1, 5, 15, 30]
+                      .map((m) => DropdownMenuItem(value: m, child: Text(m == 0 ? l.t('lockNow') : l.t('lockMin', {'n': '$m'}))))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    s.lockTimeoutMin = v;
+                    store.saveSettings();
+                  },
+                ),
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                title: Text(l.t('changePin')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => setupPin(context),
+              ),
+            ],
+          ]),
+
+        ],
+      ),
+    );
+  }
+}
+
+
+class SupportScreen extends StatelessWidget {
+  const SupportScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final s = store.settings;
+    final l = context.l;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.t('grpSupport'))),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          // ================= YARDIM VE DESTEK =================
+          _Group(title: l.t('grpSupport'), children: [
+            ListTile(
+              leading: const IconBadge(Icons.help_outline, AppColors.green),
+              title: Text(l.t('help')),
+              subtitle: Text(l.t('helpHint')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
+            ),
+            ListTile(
+              leading: const IconBadge(Icons.privacy_tip_outlined, AppColors.blue),
+              title: Text(l.t('privacyPolicy')),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => openUrl(privacyPolicyUrl),
+            ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: ListenableBuilder(
+              listenable: CloudSync.instance,
+              builder: (context, _) => Text(
+                CloudSync.instance.user == null ? l.t('about') : l.t('aboutCloud'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const CyberCredit(),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Ana ayarlar menüsündeki büyük satır.
+class _MenuTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final IconData? badge;
+  final VoidCallback onTap;
+  const _MenuTile({required this.icon, required this.color, required this.title, required this.subtitle, required this.onTap, this.badge});
+  @override
+  Widget build(BuildContext context) => ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: IconBadge(icon, color),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+        subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (badge != null) Icon(badge, size: 20, color: AppColors.green),
+          const Icon(Icons.chevron_right),
+        ]),
+        onTap: onTap,
+      );
 }
