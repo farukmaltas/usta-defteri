@@ -269,7 +269,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => _resetAll(context),
           ),
           const SizedBox(height: 16),
-          Text(l.t('about'), style: Theme.of(context).textTheme.bodySmall),
+          ListenableBuilder(
+            listenable: CloudSync.instance,
+            builder: (context, _) => Text(
+              CloudSync.instance.user == null ? l.t('about') : l.t('aboutCloud'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
           const SizedBox(height: 8),
           const CyberCredit(),
         ],
