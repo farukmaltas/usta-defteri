@@ -456,7 +456,7 @@ class _ToolCardState extends State<_ToolCard> with AutomaticKeepAliveClientMixin
         leading: IconBadge(t.icon, t.color),
         title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(t.hint),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         expandedAlignment: Alignment.centerLeft,
         children: [
