@@ -259,15 +259,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const Divider(height: 32),
-          // ---- Tehlikeli bölge ----
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const IconBadge(Icons.delete_forever_outlined, AppColors.red),
-            title: Text(l.t('resetAll'), style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600)),
-            subtitle: Text(l.t('resetAllHint')),
-            onTap: () => _resetAll(context),
-          ),
           const SizedBox(height: 16),
           ListenableBuilder(
             listenable: CloudSync.instance,
@@ -400,43 +391,6 @@ class CloudAccountCard extends StatelessWidget {
 }
 
 
-/// Tüm verileri silme: önce uyarı, sonra "SİL" yazdırarak onay.
-Future<void> _resetAll(BuildContext context) async {
-  final store = context.read<AppStore>();
-  final l = context.l;
-  final word = l.t('resetWord');
-  final ctrl = TextEditingController();
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setD) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: AppColors.red, size: 40),
-        title: Text(l.t('resetAll')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l.t('resetAllWarn', {'word': word})),
-            const SizedBox(height: 12),
-            TextField(controller: ctrl, autofocus: true, onChanged: (_) => setD(() {})),
-          ],
-        ),
-        actions: [
-          TextButton.icon(onPressed: () => Navigator.pop(ctx, false), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
-            onPressed: ctrl.text.trim().toUpperCase() == word.toUpperCase() ? () => Navigator.pop(ctx, true) : null,
-            icon: const Icon(Icons.delete_forever),
-            label: Text(l.t('delete')),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (ok == true) {
-    await store.resetAllData();
-    if (context.mounted) showSnack(context, l.t('resetDone'));
-  }
-}
 
 
 /// Kullanıcının kendi Google Drive'ına otomatik yedek.

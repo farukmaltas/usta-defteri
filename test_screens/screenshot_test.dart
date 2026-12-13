@@ -11,6 +11,7 @@ import 'package:usta_defteri/main.dart';
 import 'package:usta_defteri/models.dart';
 import 'package:usta_defteri/store.dart';
 import 'package:usta_defteri/screens/lock_screen.dart';
+import 'package:usta_defteri/widgets.dart';
 import 'package:usta_defteri/screens/receipt_screen.dart';
 import 'package:usta_defteri/screens/assistant_screen.dart';
 
@@ -199,10 +200,10 @@ void main() {
     await _shot('08_ayarlar');
   });
 
-  testWidgets('20 drive yedeği', (tester) async {
+  testWidgets('20 ayarlar alt kısım', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
-    await tester.scrollUntilVisible(find.text('Tüm verileri sil'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.byType(CyberCredit), 300, scrollable: find.byType(Scrollable).first);
     
     await tester.pumpAndSettle();
     await _shot('20_drive_yedegi');

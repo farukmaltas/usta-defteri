@@ -148,6 +148,38 @@ class DashboardScreen extends StatelessWidget {
           else
             ...today.map((j) => TodayJobCard(job: j)),
           const SizedBox(height: 8),
+          // ---- Ödeme bekleyenler ----
+          SectionTitle(l.t('awaitingPayment')),
+          if (debtors.isEmpty)
+            Padding(padding: const EdgeInsets.all(16), child: Text(l.t('noDebtors')))
+          else
+            ...debtors.map((j) {
+              final c = store.customerById(j.customerId);
+              return Card(
+                child: ListTile(
+                  title: Text(c?.name ?? j.title),
+                  subtitle: Text(
+                    [
+                      c == null ? l.t('jobNo', {'no': '${j.no}'}) : j.title,
+                      if (j.isOverdue) l.t('overdue'),
+                    ].join(' • '),
+                    style: j.isOverdue ? TextStyle(color: Colors.red.shade400, fontWeight: FontWeight.w600) : null,
+                  ),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: j.id))),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(formatMoney(j.balance, s), style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.bold)),
+                      IconButton(
+                        tooltip: l.t('sendReminder'),
+                        icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
+                        onPressed: () => sendReminderWhatsApp(context, j),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
           // ---- Akıllı özet ----
           Card(
             clipBehavior: Clip.antiAlias,
@@ -218,37 +250,6 @@ class DashboardScreen extends StatelessWidget {
               );
             }),
           ],
-          SectionTitle(l.t('awaitingPayment')),
-          if (debtors.isEmpty)
-            Padding(padding: const EdgeInsets.all(16), child: Text(l.t('noDebtors')))
-          else
-            ...debtors.map((j) {
-              final c = store.customerById(j.customerId);
-              return Card(
-                child: ListTile(
-                  title: Text(c?.name ?? j.title),
-                  subtitle: Text(
-                    [
-                      c == null ? l.t('jobNo', {'no': '${j.no}'}) : j.title,
-                      if (j.isOverdue) l.t('overdue'),
-                    ].join(' • '),
-                    style: j.isOverdue ? TextStyle(color: Colors.red.shade400, fontWeight: FontWeight.w600) : null,
-                  ),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: j.id))),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(formatMoney(j.balance, s), style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.bold)),
-                      IconButton(
-                        tooltip: l.t('sendReminder'),
-                        icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
-                        onPressed: () => sendReminderWhatsApp(context, j),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
           const SizedBox(height: 16),
           const CyberCredit(),
           const SizedBox(height: 72),
