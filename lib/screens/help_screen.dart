@@ -75,6 +75,7 @@ const _tr = <_Topic>[
     'Fotoğraftan malzeme önerisi: iş ekranında fotoğrafı seçin, gereken malzemeleri listeler, tek dokunuşla işe ekler.',
     'Günlük 60 soru hakkı vardır. Müşteri adı, telefonu ve adresi yapay zekâya gönderilmez.',
     'Yapay zekâ yanılabilir; elektrik ve gaz işlerinde güvenlik kurallarına her zaman uyun.',
+    'Uygunsuz, tehlikeli ya da yanlış bir cevap görürseniz altındaki bayrak simgesiyle bildirin; cevap gizlenir ve incelenmek üzere bize iletilir.',
   ]),
   _Topic(Icons.delete_outline, 'Silme ve geri alma', [
     'İşi veya müşteriyi listede sola kaydırın ya da uzun basın → Sil.',
@@ -140,6 +141,7 @@ const _en = <_Topic>[
     'Opened from a job, it knows that job\'s details. 60 questions per day. Customer name, phone and address are never sent.',
     'Send a photo and ask "where is the relay?": the assistant marks the spot on the photo with numbered boxes; tap to zoom.',
     'AI can be wrong; always follow safety rules for electrical and gas work.',
+    'See an inappropriate, dangerous or wrong answer? Tap the flag icon under it to report it; it is hidden and sent to us for review.',
   ]),
   _Topic(Icons.delete_outline, 'Deleting and undo', [
     'Swipe a job or customer left, or long-press → Delete. An "Undo" button appears for 6 seconds.',

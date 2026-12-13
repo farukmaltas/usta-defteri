@@ -15,6 +15,7 @@ import '../models.dart';
 import '../store.dart';
 import '../manage_actions.dart';
 import 'marked_photo.dart';
+import '../ai_report.dart';
 import '../utils.dart';
 import '../widgets.dart';
 
@@ -323,6 +324,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     itemBuilder: (ctx, i) => _Bubble(
                       msg: msgs[i],
                       markPhoto: msgs[i].role == 'model' && i > 0 ? activePhoto(msgs, i - 1) : null,
+                      question: msgs[i].role == 'model' && i > 0 ? msgs[i - 1].text : '',
                       typing: _busy && i == msgs.length - 1 && msgs[i].role == 'model',
                     ),
                   ),
@@ -399,7 +401,8 @@ class _Bubble extends StatelessWidget {
   final bool typing;
   /// Cevaptaki işaretlerin çizileceği fotoğraf (sorunun ait olduğu fotoğraf)
   final String? markPhoto;
-  const _Bubble({required this.msg, this.typing = false, this.markPhoto});
+  final String question;
+  const _Bubble({required this.msg, this.typing = false, this.markPhoto, this.question = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -450,6 +453,12 @@ class _Bubble extends StatelessWidget {
                   ),
                 ),
               ])
+            else if (msg.reported && !typing)
+              _ReportedAnswer(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (text.isNotEmpty) RichAnswer(text, color: fg),
+                ]),
+              )
             else ...[
               // Yapay zekânın fotoğrafta gösterdiği yerler
               if (marks.isNotEmpty && markPhoto != null && !typing)
@@ -460,17 +469,26 @@ class _Bubble extends StatelessWidget {
               if (text.isNotEmpty) mine ? Text(text, style: TextStyle(color: fg)) : RichAnswer(text, color: fg),
             ],
             if (!mine && msg.text.isNotEmpty && !typing)
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: l.t('copy'),
-                  icon: const Icon(Icons.copy, size: 18),
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: text));
-                    showSnack(context, l.t('copied'));
-                  },
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (!msg.reported)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: l.t('aiReport'),
+                      icon: const Icon(Icons.flag_outlined, size: 18),
+                      onPressed: () => _reportAnswer(context, msg, text, question, markPhoto != null),
+                    ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: l.t('copy'),
+                    icon: const Icon(Icons.copy, size: 18),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: text));
+                      showSnack(context, l.t('copied'));
+                    },
+                  ),
+                ],
               ),
           ],
         ),
@@ -533,5 +551,102 @@ class RichAnswer extends StatelessWidget {
       }
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+  }
+}
+
+
+/// Bildirilen cevap: üstü kapalı gösterilir, istenirse açılır.
+class _ReportedAnswer extends StatefulWidget {
+  final Widget child;
+  const _ReportedAnswer({required this.child});
+  @override
+  State<_ReportedAnswer> createState() => _ReportedAnswerState();
+}
+
+class _ReportedAnswerState extends State<_ReportedAnswer> {
+  bool _show = false;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.flag, size: 18, color: AppColors.red),
+        const SizedBox(width: 6),
+        Expanded(child: Text(l.t('aiReportedHidden'), style: const TextStyle(fontStyle: FontStyle.italic))),
+      ]),
+      TextButton(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+        onPressed: () => setState(() => _show = !_show),
+        child: Text(_show ? l.t('aiReportHide') : l.t('aiReportShow')),
+      ),
+      if (_show) Opacity(opacity: 0.75, child: widget.child),
+    ]);
+  }
+}
+
+/// Google Play üretken yapay zekâ politikası: cevabı uygulama içinden bildirme.
+Future<void> _reportAnswer(BuildContext context, ChatMessage msg, String answer, String question, bool hadPhoto) async {
+  final l = context.l;
+  final store = context.read<AppStore>();
+  final note = TextEditingController();
+  String reason = 'offensive';
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.t('aiReportTitle'), style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(l.t('aiReportHint'), style: Theme.of(ctx).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              for (final r in aiReportReasons)
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: r,
+                  groupValue: reason,
+                  onChanged: (v) => setS(() => reason = v ?? reason),
+                  title: Text(l.t('aiReason_$r')),
+                ),
+              TextField(
+                controller: note,
+                maxLines: 3,
+                maxLength: 1000,
+                decoration: InputDecoration(labelText: l.t('aiReportNote'), border: const OutlineInputBorder()),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.red, minimumSize: const Size.fromHeight(46)),
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.flag),
+                label: Text(l.t('aiReportSend')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  try {
+    await sendAiReport(
+      reason: reason,
+      note: note.text,
+      answer: answer,
+      question: question,
+      hadPhoto: hadPhoto,
+      lang: store.settings.languageCode,
+    );
+    msg.reported = true;
+    AssistantStore.instance.touch();
+    if (context.mounted) showSnack(context, l.t('aiReportThanks'));
+  } catch (e) {
+    if (context.mounted) showSnack(context, '${l.t('aiReportFailed')} ($e)');
   }
 }

@@ -14,14 +14,18 @@ class ChatMessage {
   String text;
   final String? image; // photos/ içindeki dosya adı
   final DateTime at;
-  ChatMessage({required this.role, required this.text, this.image, DateTime? at}) : at = at ?? DateTime.now();
+  bool reported; // kullanıcı bu cevabı uygunsuz/hatalı olarak bildirdi
+  ChatMessage({required this.role, required this.text, this.image, DateTime? at, this.reported = false})
+      : at = at ?? DateTime.now();
 
-  Map<String, dynamic> toJson() => {'role': role, 'text': text, 'image': image, 'at': at.toIso8601String()};
+  Map<String, dynamic> toJson() =>
+      {'role': role, 'text': text, 'image': image, 'at': at.toIso8601String(), if (reported) 'reported': true};
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         role: j['role'] as String? ?? 'user',
         text: j['text'] as String? ?? '',
         image: j['image'] as String?,
         at: DateTime.tryParse(j['at'] as String? ?? ''),
+        reported: j['reported'] as bool? ?? false,
       );
 }
 
