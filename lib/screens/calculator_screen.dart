@@ -457,14 +457,17 @@ class _ToolCardState extends State<_ToolCard> with AutomaticKeepAliveClientMixin
         title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(t.hint),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        expandedAlignment: Alignment.centerLeft,
         children: [
-          Wrap(
+          LayoutBuilder(builder: (context, box) => Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
               for (final f in t.fields)
                 SizedBox(
-                  width: t.fields.length == 1 ? double.infinity : 150,
+                  // İki sütun; tek alanlı araçta tam genişlik
+                  width: t.fields.length == 1 ? box.maxWidth : (box.maxWidth - 10) / 2,
                   child: TextField(
                     controller: _c[f.key],
                     keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
@@ -474,7 +477,7 @@ class _ToolCardState extends State<_ToolCard> with AutomaticKeepAliveClientMixin
                   ),
                 ),
             ],
-          ),
+          )),
           const SizedBox(height: 12),
           if (rows.isEmpty)
             Align(
