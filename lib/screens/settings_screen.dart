@@ -16,7 +16,7 @@ import 'lock_screen.dart';
 import '../cloud_sync.dart';
 import '../drive_backup.dart';
 import '../manage_actions.dart';
-import '../utils.dart' show formatTime, formatDate;
+import '../utils.dart' show formatTime, formatDate, openUrl;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
