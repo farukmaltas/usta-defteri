@@ -18,9 +18,10 @@ class _Topic {
 
 const _tr = <_Topic>[
   _Topic(Icons.rocket_launch_outlined, 'Başlarken', [
-    'Ayarlar → İşletme bilgileri bölümüne işletme adınızı, telefonunuzu ve IBAN\'ınızı girin. Bunlar tekliflerde ve iş raporlarında görünür.',
-    'Ayarlar → Logo ile logonuzu ekleyin; PDF tekliflerin üstüne basılır.',
+    'Ayarlar → İşletmem → İşletme bilgileri bölümüne işletme adınızı, telefonunuzu ve IBAN\'ınızı girin. Bunlar tekliflerde ve iş raporlarında görünür.',
+    'Ayarlar → İşletmem → Firma logosu ile logonuzu ekleyin; PDF tekliflerin üstüne basılır.',
     'Ana sayfa: üstte Usta Asistanı, ortada bu ayın tahsilat/alacak/gider kartları (dokununca ayrıntı açılır), altta bugünün işleri ve ödeme bekleyenler.',
+    'Hesap makinesi (ana sayfada sağ üstte): normal hesap makinesinin yanında KDV, kâr/iskonto, oda ölçüsü, fayans, boya, beton, güç-akım, kablo gerilim düşümü, borudaki su ve birim çevirici.',
   ]),
   _Topic(Icons.people_outline, 'Müşteriler', [
     'Müşteriler sekmesinde + ile yeni müşteri ekleyin; rehberden de seçebilirsiniz.',
@@ -58,10 +59,10 @@ const _tr = <_Topic>[
   _Topic(Icons.receipt_long_outlined, 'Giderler, fiş ve katalog', [
     'Ana sayfadaki fiş düğmesiyle toptancı fişinin fotoğrafını çekin; ürünler ve alış fiyatları okunur, gider olarak kaydedilir.',
     'Giderleri bir işe bağlarsanız o işin gerçek kârı hesaplanır.',
-    'Ayarlar → Malzeme kataloğu: fiyatları düzenleyin; "Toplu zam" ile hepsine yüzde zam yapın.',
+    'Ayarlar → İşletmem → Malzeme kataloğu: fiyatları düzenleyin; "Toplu zam" ile hepsine yüzde zam yapın.',
   ]),
   _Topic(Icons.engineering_outlined, 'Çalışanlar', [
-    'Ayarlar → Çalışanlar: kalfa/çırak ekleyin, günlük yevmiye ve ödemeleri yazın.',
+    'Ayarlar → İşletmem → Çalışanlar: kalfa/çırak ekleyin, günlük yevmiye ve ödemeleri yazın.',
     'Yevmiyeyi bir işe bağlarsanız işin maliyetine eklenir; çalışana kalan borç otomatik hesaplanır.',
   ]),
   _Topic(Icons.bar_chart_outlined, 'Raporlar ve akıllı özet', [
@@ -83,14 +84,14 @@ const _tr = <_Topic>[
     'Müşterinin işleri varsa "Sadece müşteri" (işler kalır) ya da "Müşteri + işleri" seçebilirsiniz.',
   ]),
   _Topic(Icons.cloud_outlined, 'Bulut, yedek ve yeni telefon', [
-    'Ayarlar → Google ile giriş yap: verileriniz diğer telefonlarınızla eşitlenir ve her gün kendi Google Drive\'ınıza yedeklenir.',
+    'Ayarlar → Hesap ve uygulama → Google ile giriş yap: verileriniz diğer telefonlarınızla eşitlenir ve her gün kendi Google Drive\'ınıza yedeklenir.',
     'İnternet yokken çalışmaya devam edin; değişiklikler internet gelince gönderilir.',
-    'Zip yedek: Ayarlar → Yedekleme ile fotoğraflar dahil tüm veriyi indirip paylaşabilirsiniz.',
+    'Zip yedek: Ayarlar → Hesap ve uygulama → Telefona yedek ile fotoğraflar dahil tüm veriyi indirip paylaşabilirsiniz.',
     'Yeni telefon: uygulamayı kurun, aynı Google hesabıyla giriş yapın; kayıtlar gelir. Fotoğraflar için Drive\'dan geri yükleyin ve "Birleştir"i seçin.',
     'Ana sayfada "Drive yedeği alınamıyor" uyarısı görürseniz "Yedekle"ye dokunun.',
   ]),
   _Topic(Icons.lock_outline, 'Uygulama kilidi', [
-    'Ayarlar → Uygulama kilidi: 4-6 haneli PIN ve parmak izi.',
+    'Ayarlar → Hesap ve uygulama → Uygulama kilidi: 4-6 haneli PIN ve parmak izi.',
     'Kilitlenme süresi: uygulamadan çıktıktan kaç dakika sonra PIN sorulacağını seçin.',
     'PIN\'i unutursanız kilit ekranında "PIN\'imi unuttum" → bulutta giriş yaptığınız Google hesabını seçin.',
   ]),
@@ -102,8 +103,8 @@ const _tr = <_Topic>[
 
 const _en = <_Topic>[
   _Topic(Icons.rocket_launch_outlined, 'Getting started', [
-    'Enter your business name, phone and IBAN in Settings → Business details. They appear on quotes and job reports.',
-    'Add your logo in Settings → Logo; it is printed on PDF quotes.',
+    'Enter your business name, phone and IBAN in Settings → My business → Business details. They appear on quotes and job reports.',
+    'Add your logo in Settings → My business → Logo; it is printed on PDF quotes.',
     'Home: the assistant on top, this month\'s income/receivable/expense cards in the middle (tap for details), today\'s jobs and pending payments below.',
   ]),
   _Topic(Icons.people_outline, 'Customers', [
@@ -131,10 +132,10 @@ const _en = <_Topic>[
   ]),
   _Topic(Icons.receipt_long_outlined, 'Expenses, receipts and catalog', [
     'Scan a supplier receipt from Home; items and cost prices are read and saved as an expense.',
-    'Settings → Material catalog: edit prices or raise all prices by a percentage.',
+    'Settings → My business → Material catalog: edit prices or raise all prices by a percentage.',
   ]),
   _Topic(Icons.engineering_outlined, 'Workers', [
-    'Settings → Workers: add helpers, record daily wages and payments; wages linked to a job count as job cost.',
+    'Settings → My business → Workers: add helpers, record daily wages and payments; wages linked to a job count as job cost.',
   ]),
   _Topic(Icons.smart_toy_outlined, 'AI assistant', [
     'Ask about faults, error codes, material estimates or installation, by text, voice or photo.',
@@ -147,12 +148,12 @@ const _en = <_Topic>[
     'Swipe a job or customer left, or long-press → Delete. An "Undo" button appears for 6 seconds.',
   ]),
   _Topic(Icons.cloud_outlined, 'Cloud, backup and new phone', [
-    'Settings → Sign in with Google: data syncs between your phones and is backed up daily to your own Google Drive.',
-    'Zip backup in Settings → Backup includes photos.',
+    'Settings → Account and app → Sign in with Google: data syncs between your phones and is backed up daily to your own Google Drive.',
+    'Zip backup in Settings → Account and app includes photos.',
     'New phone: install, sign in with the same account; restore from Drive with "Merge" for photos.',
   ]),
   _Topic(Icons.lock_outline, 'App lock', [
-    'Settings → App lock: PIN and fingerprint; choose how long before it locks again.',
+    'Settings → Account and app → App lock: PIN and fingerprint; choose how long before it locks again.',
     'Forgot your PIN? Tap "Forgot PIN" on the lock screen and choose your cloud Google account.',
   ]),
   _Topic(Icons.workspace_premium_outlined, 'Free and Pro', [

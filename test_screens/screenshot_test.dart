@@ -203,8 +203,33 @@ void main() {
   testWidgets('20 genel ayarlar', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));
-    await _tap(tester, find.text('Genel ayarlar'));
+    await _tap(tester, find.text('Hesap ve uygulama'));
     await _shot('20_genel_ayarlar');
+  });
+
+  testWidgets('24 hesap makinesi', (tester) async {
+    await _pump(tester, _seed());
+    await tester.tap(find.byIcon(Icons.calculate_outlined));
+    await tester.pumpAndSettle();
+    for (final k in ['1', '2', '5', '0', '+', '2', '0', '%']) {
+      await tester.tap(find.text(k).last);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await _shot('24_hesap_makinesi');
+  });
+
+  testWidgets('25 usta hesapları', (tester) async {
+    await _pump(tester, _seed());
+    await tester.tap(find.byIcon(Icons.calculate_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usta hesapları'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fayans / seramik'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Alan (m²)'), '24');
+    await tester.pumpAndSettle();
+    await _shot('25_usta_hesaplari');
   });
 
   testWidgets('23 işletmem', (tester) async {

@@ -8,6 +8,7 @@ import '../store.dart';
 import '../utils.dart';
 import '../widgets.dart';
 import '../drive_backup.dart';
+import 'calculator_screen.dart';
 import 'job_detail_screen.dart';
 import 'jobs_screen.dart';
 import 'payments_screen.dart';
@@ -50,6 +51,11 @@ class DashboardScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(s.businessName.isEmpty ? l.t('appName') : s.businessName),
         actions: [
+          IconButton(
+            tooltip: l.t('calculator'),
+            icon: const Icon(Icons.calculate_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalculatorScreen())),
+          ),
           IconButton(
             tooltip: l.t('voiceJob'),
             icon: const Icon(Icons.mic_none),
