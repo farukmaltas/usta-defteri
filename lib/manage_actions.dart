@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'actions.dart';
+import 'cloud_sync.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'store.dart';
@@ -224,3 +225,50 @@ Widget swipeDeleteBackground(BuildContext context) => Container(
         ],
       ),
     );
+
+
+/// Yedek geri yükleme şekli: true = birleştir, false = tamamen değiştir, null = vazgeç.
+Future<bool?> askRestoreMode(BuildContext context) async {
+  final l = context.l;
+  final cloud = CloudSync.instance.signedIn;
+  final mode = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.restore, size: 36),
+      title: Text(l.t('restoreHowTitle')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.t('restoreMergeHint')),
+            const SizedBox(height: 8),
+            Text(l.t('restoreReplaceHint')),
+            if (cloud) ...[
+              const SizedBox(height: 12),
+              Text(l.t('restoreCloudWarn'), style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w600)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.t('cancel'))),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.pop(ctx, false),
+          icon: const Icon(Icons.swap_horiz),
+          label: Text(l.t('restoreReplace')),
+        ),
+        FilledButton.icon(
+          onPressed: () => Navigator.pop(ctx, true),
+          icon: const Icon(Icons.merge_type),
+          label: Text(l.t('restoreMerge')),
+        ),
+      ],
+    ),
+  );
+  if (mode == false && cloud && context.mounted) {
+    // Tamamen değiştirme bulutu da etkiler: ikinci onay
+    if (!await confirmDialog(context, l.t('restoreReplaceConfirm'))) return null;
+  }
+  return mode;
+}

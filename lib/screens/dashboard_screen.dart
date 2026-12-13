@@ -7,6 +7,7 @@ import '../models.dart';
 import '../store.dart';
 import '../utils.dart';
 import '../widgets.dart';
+import '../drive_backup.dart';
 import 'job_detail_screen.dart';
 import 'jobs_screen.dart';
 import 'payments_screen.dart';
@@ -69,6 +70,75 @@ class DashboardScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          // ---- Veri dosyası okunamadı / eksik okundu ----
+          if (store.loadError != null || store.skippedRecords > 0)
+            Card(
+              color: store.loadError != null ? Colors.red.shade50 : Colors.orange.shade50,
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(Icons.warning_amber_rounded, color: store.loadError != null ? Colors.red : Colors.deepOrange),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        store.loadError != null ? l.t('dataLoadFailed') : l.t('dataPartial', {'n': '${store.skippedRecords}'}),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.black87),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(
+                    store.loadError != null ? l.t('dataLoadFailedHint') : l.t('dataPartialHint'),
+                    style: const TextStyle(color: Colors.black87),
+                  ),
+                  if (store.loadError != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () async {
+                          if (await confirmDialog(context, l.t('dataContinueConfirm'))) store.acceptLoadError();
+                        },
+                        child: Text(l.t('dataContinue')),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          // ---- Drive yedeği alınamıyor uyarısı ----
+          ListenableBuilder(
+            listenable: DriveBackup.instance,
+            builder: (context, _) {
+              final d = DriveBackup.instance;
+              if (!d.overdue(store) || d.busy) return const SizedBox.shrink();
+              final last = DateTime.tryParse(s.driveLastBackup);
+              return Card(
+                color: Colors.orange.shade50,
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  leading: const Icon(Icons.cloud_off, color: Colors.deepOrange),
+                  title: Text(l.t('driveOverdue'), style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87)),
+                  subtitle: Text(
+                    last == null ? l.t('driveNever') : l.t('driveLastShort', {'time': formatDate(last, s.languageCode)}),
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                  trailing: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: Colors.deepOrange),
+                    onPressed: () async {
+                      try {
+                        await d.backupNow(store);
+                        if (context.mounted) showSnack(context, l.t('driveDone'));
+                      } catch (e) {
+                        if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
+                      }
+                    },
+                    child: Text(l.t('driveBackupShort')),
+                  ),
+                ),
+              );
+            },
+          ),
           // ---- Usta Asistanı ----
           Padding(
             padding: const EdgeInsets.all(4),

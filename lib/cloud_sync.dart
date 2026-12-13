@@ -34,6 +34,10 @@ class CloudSync extends ChangeNotifier {
   DateTime? lastSync;
   bool _initialPulled = false;
   final Set<String> _firstSnapshots = {};
+  /// Gönderilmeyi bekleyen yerel değişiklik var mı (gönderim sürerken gelenler kaybolmasın)
+  bool _dirty = false;
+  /// Bekleyen (sunucu onayı gelmemiş) gönderim sayısı
+  int pendingWrites = 0;
   final List<StreamSubscription> _subs = [];
   StreamSubscription<User?>? _authSub;
   Timer? _debounce;
@@ -73,6 +77,9 @@ class CloudSync extends ChangeNotifier {
       return;
     }
     await _loadState();
+    // Veri dosyası bozuk açıldıysa: buluttaki her şeyi yeniden indir (kurtarma),
+    // ama kullanıcı karar verene kadar buluta hiçbir şey gönderme / silme.
+    if (!store.safeToWrite) _last = {};
     store.addListener(_onLocalChange);
     _authSub = FirebaseAuth.instance.authStateChanges().listen((u) {
       if (u != null) {
@@ -152,12 +159,12 @@ class CloudSync extends ChangeNotifier {
     _firstSnapshots.clear();
     final root = _root(uid);
     for (final c in AppStore.syncCollections) {
-      _subs.add(root.collection(c).snapshots().listen(
+      _subs.add(root.collection(c).snapshots(includeMetadataChanges: true).listen(
             (snap) => _onRemote(c, snap),
             onError: (e) => _setError('$e'),
           ));
     }
-    _subs.add(root.collection('meta').doc('settings').snapshots().listen(
+    _subs.add(root.collection('meta').doc('settings').snapshots(includeMetadataChanges: true).listen(
           (doc) => _onRemoteSettings(doc),
           onError: (e) => _setError('$e'),
         ));
@@ -208,6 +215,23 @@ class CloudSync extends ChangeNotifier {
       changes.add((c, id, data));
       last[id] = h;
     }
+    // Başka telefonda, bu uygulama kapalıyken silinmiş kayıtlar:
+    // sunucudan gelen ilk tam listede yoksa ve burada değiştirilmemişse, burada da silinir.
+    if (!snap.metadata.isFromCache && !_firstSnapshots.contains(c)) {
+      final present = {for (final d in snap.docs) d.id};
+      final local = store.collectionMap(c);
+      for (final id in last.keys.toList()) {
+        if (present.contains(id)) continue;
+        final cur = local[id];
+        if (cur == null) {
+          last.remove(id);
+        } else if (_hash(cur) == last[id]) {
+          changes.add((c, id, null));
+          last.remove(id);
+        }
+        // Burada değiştirilmişse kalır ve tekrar gönderilir (düzenleme kazanır)
+      }
+    }
     if (changes.isNotEmpty) {
       store.applyRemoteBatch(changes);
       // Uygulanan kayıtların yerel hâlinin özetini sakla (temsil farklarına karşı)
@@ -217,7 +241,8 @@ class CloudSync extends ChangeNotifier {
       }
       _touch();
     }
-    _markFirst(c);
+    // İlk eşitleme yalnızca sunucudan gelen güncel listeyle sayılır (önbellek eski olabilir)
+    if (!snap.metadata.isFromCache) _markFirst(c);
   }
 
   void _onRemoteSettings(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -236,7 +261,7 @@ class CloudSync extends ChangeNotifier {
         }
       }
     }
-    _markFirst('_meta');
+    if (!doc.metadata.isFromCache) _markFirst('_meta');
   }
 
   void _touch() {
@@ -248,6 +273,7 @@ class CloudSync extends ChangeNotifier {
   // ---------- Gönderme (telefondan bulut) ----------
   void _onLocalChange() {
     if (!signedIn) return;
+    _dirty = true;
     _debounce?.cancel();
     _debounce = Timer(const Duration(seconds: 3), push);
   }
@@ -256,7 +282,9 @@ class CloudSync extends ChangeNotifier {
     final store = _store;
     final u = user;
     if (store == null || u == null || !_initialPulled || syncing) return;
+    if (!store.safeToWrite) return; // bozuk veri buluta yansıtılmaz
     syncing = true;
+    _dirty = false;
     error = null;
     notifyListeners();
     try {
@@ -286,6 +314,10 @@ class CloudSync extends ChangeNotifier {
       }
       newLast['_meta'] = {'settings': sh};
 
+      // Firestore yazmaları önce telefona kaydeder, internet gelince kendisi gönderir
+      // (uygulama kapansa bile). Bu yüzden sunucu onayı beklenmeden devam edilir;
+      // internet yokken "eşitleniyor" takılı kalmaz, yeni değişiklikler atlanmaz.
+      final commits = <Future<void>>[];
       for (var i = 0; i < ops.length; i += 400) {
         final batch = FirebaseFirestore.instance.batch();
         for (final (ref, data) in ops.sublist(i, min(i + 400, ops.length))) {
@@ -295,16 +327,42 @@ class CloudSync extends ChangeNotifier {
             batch.set(ref, data);
           }
         }
-        await batch.commit();
+        commits.add(batch.commit());
       }
       _last = newLast;
-      lastSync = DateTime.now();
       await _saveState();
+      if (commits.isNotEmpty) {
+        pendingWrites += commits.length;
+        Future.wait(commits).then((_) {
+          lastSync = DateTime.now();
+          _saveState();
+        }).catchError((e) {
+          // Reddedildi (ör. izin/oturum): bir sonraki gönderimde tüm kayıtlar yeniden karşılaştırılsın
+          error = '$e';
+          for (final c in newLast.keys) {
+            _last[c] = {for (final id in (newLast[c] ?? {}).keys) id: ''};
+          }
+          _dirty = true;
+          _debounce?.cancel();
+          _debounce = Timer(const Duration(seconds: 60), push);
+        }).whenComplete(() {
+          pendingWrites -= commits.length;
+          notifyListeners();
+        });
+      } else {
+        lastSync = DateTime.now();
+      }
     } catch (e) {
       error = '$e';
+      _dirty = true;
     } finally {
       syncing = false;
       notifyListeners();
+      // Gönderim sırasında yeni değişiklik olduysa onu da gönder
+      if (_dirty && signedIn) {
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(seconds: 3), push);
+      }
     }
   }
 

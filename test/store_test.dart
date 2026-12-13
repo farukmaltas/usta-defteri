@@ -1,0 +1,75 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:usta_defteri/store.dart';
+
+Map<String, dynamic> _backup(List<Map<String, dynamic>> jobs, {Map<String, dynamic>? settings}) => {
+      'app': 'usta_defteri',
+      'data': {
+        'customers': [],
+        'jobs': jobs,
+        'settings': settings ?? {'businessName': 'Yedek Tesisat', 'pinHash': 'ESKI', 'lockEnabled': true},
+      },
+      'photos': {},
+    };
+
+void main() {
+  late Directory dir;
+  late AppStore store;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('usta_test');
+    await Directory('${dir.path}/photos').create();
+    store = AppStore()..attachDirectory(dir);
+  });
+
+  tearDown(() => dir.delete(recursive: true));
+
+  Future<String> writeBackup(Map<String, dynamic> m) async {
+    final f = File('${dir.path}/yedek.json');
+    await f.writeAsString(jsonEncode(m));
+    return f.path;
+  }
+
+  test('birleştirme mevcut kayıtları korur, yedektekileri ekler', () async {
+    final mine = store.createJob(title: 'Benim işim');
+    final path = await writeBackup(_backup([
+      {'id': 'b1', 'no': 7, 'title': 'Yedekteki iş', 'createdAt': '2026-01-01T10:00:00.000'},
+    ]));
+    await store.restoreBackup(path, merge: true);
+    expect(store.jobs.map((j) => j.title), containsAll(['Benim işim', 'Yedekteki iş']));
+    expect(store.jobById(mine.id), isNotNull);
+    expect(store.settings.businessName, 'Yedek Tesisat'); // boş alan yedekten tamamlandı
+  });
+
+  test('tamamen değiştirme telefon kilidini ve PIN\'i korur', () async {
+    store.settings
+      ..lockEnabled = true
+      ..pinHash = 'YENI';
+    store.createJob(title: 'Silinecek');
+    final path = await writeBackup(_backup([
+      {'id': 'b1', 'no': 1, 'title': 'Yedekteki iş', 'createdAt': '2026-01-01T10:00:00.000'},
+    ]));
+    await store.restoreBackup(path);
+    expect(store.jobs.map((j) => j.title).toList(), ['Yedekteki iş']);
+    expect(store.settings.pinHash, 'YENI');
+  });
+
+  test('bozuk kayıt diğerlerini götürmez', () async {
+    final path = await writeBackup(_backup([
+      {'no': 1, 'title': 'id yok — bozuk'},
+      {'id': 'ok', 'no': 2, 'title': 'Sağlam iş', 'createdAt': '2026-01-01T10:00:00.000'},
+    ]));
+    await store.restoreBackup(path);
+    expect(store.jobs.map((j) => j.title).toList(), ['Sağlam iş']);
+    expect(store.skippedRecords, 1);
+  });
+
+  test('başarısız yapay zekâ isteği hakkı iade eder', () {
+    expect(store.useAiQuota(1), isTrue);
+    expect(store.useAiQuota(1), isFalse);
+    store.refundAiQuota();
+    expect(store.useAiQuota(1), isTrue);
+  });
+}

@@ -26,6 +26,14 @@ class AppStore extends ChangeNotifier {
 
   late Directory _dir;
   Future<void> _saveQueue = Future.value();
+
+  /// Veri dosyası okunamadıysa nedeni. Doluyken diske YAZILMAZ, fotoğraf temizliği
+  /// ve buluta gönderim yapılmaz; kullanıcı karar verene kadar eski dosya korunur.
+  String? loadError;
+
+  /// Okunurken atlanan bozuk kayıt sayısı (dosyanın geri kalanı yüklendi).
+  int skippedRecords = 0;
+  bool get safeToWrite => loadError == null;
   final Random _rnd = Random();
 
   /// Testlerde ve ekran görüntüsü üretiminde dosya klasörünü elle vermek için.
@@ -36,12 +44,35 @@ class AppStore extends ChangeNotifier {
     _dir = await getApplicationDocumentsDirectory();
     await Directory('${_dir.path}/photos').create(recursive: true);
     final f = File('${_dir.path}/$_fileName');
+    final tmp = File('${f.path}.tmp');
     if (await f.exists()) {
       try {
         _applyData(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
       } catch (e) {
         debugPrint('Veri okunamadı: $e');
+        // Bozuk dosyanın kopyası saklanır, hiçbir şey üstüne yazılmaz
+        try {
+          await f.copy('${_dir.path}/usta_data_bozuk_${_stamp()}.json');
+        } catch (_) {}
+        // Yarım kalmış son kayıt (tmp) sağlamsa ondan kurtar
+        var recovered = false;
+        if (await tmp.exists()) {
+          try {
+            _applyData(jsonDecode(await tmp.readAsString()) as Map<String, dynamic>);
+            recovered = true;
+          } catch (_) {}
+        }
+        if (!recovered) loadError = '$e';
       }
+    } else if (await tmp.exists()) {
+      try {
+        _applyData(jsonDecode(await tmp.readAsString()) as Map<String, dynamic>);
+      } catch (_) {}
+    }
+    if (skippedRecords > 0) {
+      try {
+        if (await f.exists()) await f.copy('${_dir.path}/usta_data_once_${_stamp()}.json');
+      } catch (_) {}
     }
     // Satın alma altyapısı henüz yok: eski test anahtarından kalan Pro kapatılır.
     settings.isPro = false;
@@ -67,31 +98,54 @@ class AppStore extends ChangeNotifier {
   /// Satın alınmış Pro ya da süren tanıtım denemesi.
   bool get isProActive => settings.isPro || trialDaysLeft > 0;
 
-  List<Map<String, dynamic>> _list(dynamic v) =>
-      ((v as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  /// Kayıtları tek tek okur; bozuk bir kayıt diğerlerini götürmez.
+  List<T> _parse<T>(dynamic v, T Function(Map<String, dynamic>) f) {
+    final out = <T>[];
+    if (v is! List) return out;
+    for (final e in v) {
+      try {
+        out.add(f(Map<String, dynamic>.from(e as Map)));
+      } catch (err) {
+        skippedRecords++;
+        debugPrint('Bozuk kayıt atlandı: $err');
+      }
+    }
+    return out;
+  }
 
   void _applyData(Map<String, dynamic> data) {
+    // Önce hepsi okunur, sonra değiştirilir (yarıda hata olursa mevcut veri bozulmaz)
+    final cu = _parse(data['customers'], Customer.fromJson);
+    final jo = _parse(data['jobs'], Job.fromJson);
+    final ca = _parse(data['catalog'], CatalogItem.fromJson);
+    final ex = _parse(data['expenses'], Expense.fromJson);
+    final wo = _parse(data['workers'], Worker.fromJson);
+    final we = _parse(data['workerEntries'], WorkerEntry.fromJson);
+    AppSettings? st;
+    if (data['settings'] is Map) {
+      try {
+        st = AppSettings.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
+      } catch (_) {}
+    }
     customers
       ..clear()
-      ..addAll(_list(data['customers']).map(Customer.fromJson));
+      ..addAll(cu);
     jobs
       ..clear()
-      ..addAll(_list(data['jobs']).map(Job.fromJson));
+      ..addAll(jo);
     catalog
       ..clear()
-      ..addAll(_list(data['catalog']).map(CatalogItem.fromJson));
+      ..addAll(ca);
     expenses
       ..clear()
-      ..addAll(_list(data['expenses']).map(Expense.fromJson));
+      ..addAll(ex);
     workers
       ..clear()
-      ..addAll(_list(data['workers']).map(Worker.fromJson));
+      ..addAll(wo);
     workerEntries
       ..clear()
-      ..addAll(_list(data['workerEntries']).map(WorkerEntry.fromJson));
-    if (data['settings'] is Map) {
-      settings = AppSettings.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
-    }
+      ..addAll(we);
+    if (st != null) settings = st;
   }
 
   Map<String, dynamic> _dataMap() => {
@@ -110,6 +164,7 @@ class AppStore extends ChangeNotifier {
 
   void _changed() {
     notifyListeners();
+    if (!safeToWrite) return; // bozuk dosyanın üstüne yazma
     _saveQueue = _saveQueue.then((_) async {
       try {
         await _writeNow();
@@ -124,6 +179,12 @@ class AppStore extends ChangeNotifier {
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(jsonEncode(_dataMap()), flush: true);
     await tmp.rename(f.path);
+  }
+
+  /// Bozuk dosya uyarısından sonra kullanıcı mevcut (boş/kurtarılan) veriyle devam etmeyi seçti.
+  void acceptLoadError() {
+    loadError = null;
+    _changed();
   }
 
   // ---------- Yedekleme ----------
@@ -193,8 +254,11 @@ class AppStore extends ChangeNotifier {
     return f;
   }
 
-  /// .zip ya da eski .json yedeği geri yükler; mevcut verinin yerine geçer.
-  Future<void> restoreBackup(String path) async {
+  /// .zip ya da eski .json yedeği geri yükler.
+  /// [merge] true: yedekteki kayıtlar eklenir/güncellenir, yedekte olmayanlar KORUNUR.
+  /// [merge] false: mevcut veri yedektekiyle değiştirilir.
+  /// Her iki durumda da bu telefona özel ayarlar (kilit/PIN, Drive, deneme) korunur.
+  Future<void> restoreBackup(String path, {bool merge = false}) async {
     final raw = await File(path).readAsBytes();
     final isZip = raw.length > 4 && raw[0] == 0x50 && raw[1] == 0x4B; // "PK"
     if (isZip) {
@@ -218,8 +282,7 @@ class AppStore extends ChangeNotifier {
         }
       }
       if (data == null) throw const FormatException('Geçersiz yedek dosyası');
-      _applyData(data);
-      _changed();
+      _applyRestored(data, merge);
       return;
     }
     final m = jsonDecode(utf8.decode(raw));
@@ -231,7 +294,52 @@ class AppStore extends ChangeNotifier {
       await photoFile(e.key).writeAsBytes(base64Decode(e.value as String));
     }
     if (m['logo'] is String) await logoFile.writeAsBytes(base64Decode(m['logo'] as String));
-    _applyData(Map<String, dynamic>.from(m['data'] as Map));
+    _applyRestored(Map<String, dynamic>.from(m['data'] as Map), merge);
+  }
+
+  void _applyRestored(Map<String, dynamic> data, bool merge) {
+    final device = settings;
+    if (merge) {
+      final changes = <(String, String, Map<String, dynamic>?)>[];
+      for (final c in syncCollections) {
+        final list = data[c];
+        if (list is! List) continue;
+        for (final e in list) {
+          if (e is Map && e['id'] is String) changes.add((c, e['id'] as String, Map<String, dynamic>.from(e)));
+        }
+      }
+      applyRemoteBatch(changes);
+      // Boş kalmış işletme bilgilerini yedekten tamamla
+      if (data['settings'] is Map) {
+        final b = Map<String, dynamic>.from(data['settings'] as Map);
+        final cur = settings.toJson();
+        for (final k in _sharedSettingKeys) {
+          final v = cur[k];
+          if ((v == null || v == '') && b[k] != null) cur[k] = b[k];
+        }
+        if (!settings.hasLogo && b['hasLogo'] == true) cur['hasLogo'] = true;
+        settings = AppSettings.fromJson(cur);
+        _changed();
+      }
+    } else {
+      _applyData(data);
+      settings
+        ..lockEnabled = device.lockEnabled
+        ..pinHash = device.pinHash
+        ..lockBiometric = device.lockBiometric
+        ..lockTimeoutMin = device.lockTimeoutMin
+        ..driveEnabled = device.driveEnabled
+        ..driveLastBackup = device.driveLastBackup
+        ..driveLastSize = device.driveLastSize
+        ..aiQuotaDay = device.aiQuotaDay
+        ..aiQuotaCount = device.aiQuotaCount
+        ..isPro = device.isPro;
+      // Deneme süresi: ikisinden eski olan geçerli
+      final a = device.trialStart, b = settings.trialStart;
+      settings.trialStart = (a == null || (b != null && b.isBefore(a))) ? b : a;
+      _changed();
+    }
+    loadError = null;
     _changed();
   }
 
@@ -333,6 +441,14 @@ class AppStore extends ChangeNotifier {
     return true;
   }
 
+  /// Yapay zekâ isteği başarısız olduysa kullanılan hakkı geri verir.
+  void refundAiQuota() {
+    if (settings.aiQuotaCount > 0) {
+      settings.aiQuotaCount--;
+      _changed();
+    }
+  }
+
   // ---------- Bulut eşitleme yardımcıları ----------
   static const syncCollections = ['customers', 'jobs', 'expenses', 'catalog', 'workers', 'workerEntries'];
 
@@ -372,6 +488,7 @@ class AppStore extends ChangeNotifier {
   /// Buluttan gelen değişiklikleri tek seferde uygular (data null = silindi).
   void applyRemoteBatch(List<(String, String, Map<String, dynamic>?)> changes, {Map<String, dynamic>? sharedSettings}) {
     for (final (c, id, d) in changes) {
+      try {
       switch (c) {
         case 'customers':
           _put(customers, id, d == null ? null : Customer.fromJson(d), (x) => x.id);
@@ -385,6 +502,9 @@ class AppStore extends ChangeNotifier {
           _put(workers, id, d == null ? null : Worker.fromJson(d), (x) => x.id);
         case 'workerEntries':
           _put(workerEntries, id, d == null ? null : WorkerEntry.fromJson(d), (x) => x.id);
+      }
+      } catch (e) {
+        debugPrint('Buluttan gelen bozuk kayıt atlandı ($c/$id): $e');
       }
     }
     if (sharedSettings != null) {
@@ -764,6 +884,7 @@ class AppStore extends ChangeNotifier {
 
   /// Hiçbir işe/sohbete bağlı olmayan eski fotoğraf dosyalarını siler.
   Future<void> cleanupOrphanPhotos() async {
+    if (!safeToWrite || skippedRecords > 0) return; // eksik okunan veride fotoğraf silinmez
     try {
       final used = <String>{
         for (final j in jobs) ...[...j.beforePhotos, ...j.afterPhotos, if (j.signature != null) j.signature!],

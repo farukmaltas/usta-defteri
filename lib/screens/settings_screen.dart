@@ -15,6 +15,7 @@ import 'workers_screen.dart';
 import 'lock_screen.dart';
 import '../cloud_sync.dart';
 import '../drive_backup.dart';
+import '../manage_actions.dart';
 import '../utils.dart' show formatTime, formatDate;
 
 class SettingsScreen extends StatefulWidget {
@@ -247,8 +248,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     final r = await FilePicker.platform.pickFiles(type: FileType.any);
                     final path = r?.files.single.path;
                     if (path == null || !context.mounted) return;
-                    if (!await confirmDialog(context, l.t('backupRestoreConfirm'))) return;
-                    await store.restoreBackup(path);
+                    final merge = await askRestoreMode(context);
+                    if (merge == null) return;
+                    await store.restoreBackup(path, merge: merge);
                     if (context.mounted) showSnack(context, l.t('backupRestored'));
                   } catch (e) {
                     if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
@@ -311,6 +313,7 @@ class CloudAccountCard extends StatelessWidget {
                               : [
                                   u.email ?? u.displayName ?? '',
                                   if (sync.syncing) l.t('cloudSyncing')
+                                  else if (sync.pendingWrites > 0) l.t('cloudPending')
                                   else if (sync.lastSync != null)
                                     l.t('cloudLast', {
                                       'time': '${formatDate(sync.lastSync!, lang)} ${formatTime(sync.lastSync!)}'
@@ -429,8 +432,9 @@ class DriveBackupSection extends StatelessWidget {
         ),
       );
       if (f == null || !context.mounted) return;
-      if (!await confirmDialog(context, l.t('backupRestoreConfirm'))) return;
-      await DriveBackup.instance.restore(store, f);
+      final merge = await askRestoreMode(context);
+      if (merge == null) return;
+      await DriveBackup.instance.restore(store, f, merge: merge);
       if (context.mounted) showSnack(context, l.t('backupRestored'));
     } catch (e) {
       if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');

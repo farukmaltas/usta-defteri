@@ -72,6 +72,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   @override
   void dispose() {
+    // Cevap yazılırken çıkılırsa: gelen kısım kaydedilir, istek durdurulur
+    if (_busy) {
+      _sub?.cancel();
+      AssistantStore.instance.touch();
+    }
     _sub?.cancel();
     _speech.cancel();
     _input.dispose();
@@ -94,6 +99,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     if (x == null) return;
     final name = 'ai_${store.newId()}.jpg';
     await File(x.path).copy(store.photoFile(name).path);
+    if (!mounted) return;
     setState(() => _pendingImage = name);
   }
 
@@ -111,7 +117,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
       if (!ok) return;
       setState(() => _listening = true);
       await _speech.listen(
-        onResult: (r) => setState(() => _input.text = r.recognizedWords),
+        onResult: (r) {
+          if (mounted) setState(() => _input.text = r.recognizedWords);
+        },
         localeId: lang == 'tr' ? 'tr_TR' : 'en_US',
         listenFor: const Duration(seconds: 40),
         pauseFor: const Duration(seconds: 4),
@@ -172,11 +180,19 @@ class _AssistantScreenState extends State<AssistantScreen> {
       },
     ).listen(
       (chunk) {
-        setState(() => answer.text += chunk);
+        answer.text += chunk;
+        if (!mounted) return;
+        setState(() {});
         _toBottom();
       },
       onError: (e) {
         final msg = '$e';
+        if (answer.text.isEmpty) store.refundAiQuota(); // cevap gelmediyse hak geri verilir
+        if (!mounted) {
+          if (answer.text.isEmpty) convo.messages.remove(answer);
+          as.touch();
+          return;
+        }
         setState(() {
           _busy = false;
           _error = msg.contains('App Check') || msg.contains('app-check') || msg.contains('403')
@@ -187,8 +203,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
         as.touch();
       },
       onDone: () {
-        setState(() => _busy = false);
         as.touch();
+        if (mounted) setState(() => _busy = false);
       },
     );
   }

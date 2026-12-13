@@ -29,9 +29,26 @@ class DriveBackup extends ChangeNotifier {
 
   bool busy = false;
   String? error;
+  bool _lightTried = false;
+
+  /// Son başarılı yedek 2 günden eskiyse (otomatik yedek çalışmıyor demektir).
+  bool overdue(AppStore store) {
+    final s = store.settings;
+    if (!s.driveEnabled) return false;
+    final last = DateTime.tryParse(s.driveLastBackup);
+    return last == null || DateTime.now().difference(last) > const Duration(days: 2);
+  }
 
   Future<Map<String, String>> _headers({bool prompt = false}) async {
     final gs = await googleSignIn();
+    // Uygulama yeniden açıldıktan sonra Google oturumunu sessizce tazele
+    // (bu yapılmazsa arka planda izin alınamıyor, otomatik yedek sessizce başarısız oluyordu)
+    if (!_lightTried) {
+      _lightTried = true;
+      try {
+        await gs.attemptLightweightAuthentication();
+      } catch (_) {}
+    }
     final h = await gs.authorizationClient.authorizationHeaders([scope], promptIfNecessary: prompt);
     if (h == null) throw StateError('Drive izni verilmedi');
     return h;
@@ -128,7 +145,7 @@ class DriveBackup extends ChangeNotifier {
   }
 
   /// Seçilen Drive yedeğini indirip geri yükler (mevcut verinin yerine geçer).
-  Future<void> restore(AppStore store, DriveFile f) async {
+  Future<void> restore(AppStore store, DriveFile f, {bool merge = false}) async {
     busy = true;
     notifyListeners();
     try {
@@ -137,7 +154,7 @@ class DriveBackup extends ChangeNotifier {
       if (r.statusCode >= 300) throw HttpException('Drive ${r.statusCode}');
       final tmp = File('${(await getTemporaryDirectory()).path}/drive_restore.zip');
       await tmp.writeAsBytes(r.bodyBytes, flush: true);
-      await store.restoreBackup(tmp.path);
+      await store.restoreBackup(tmp.path, merge: merge);
     } finally {
       busy = false;
       notifyListeners();
@@ -148,12 +165,15 @@ class DriveBackup extends ChangeNotifier {
   Future<void> autoIfDue(AppStore store) async {
     final s = store.settings;
     if (!s.driveEnabled || busy) return;
+    // Veri eksik/bozuk okunduysa otomatik yedek alınmaz (iyi yedekleri silmesin)
+    if (!store.safeToWrite || store.skippedRecords > 0) return;
     final last = DateTime.tryParse(s.driveLastBackup);
     if (last != null && DateTime.now().difference(last) < const Duration(hours: 24)) return;
     try {
       await backupNow(store, prompt: false);
     } catch (e) {
       debugPrint('Otomatik Drive yedeği yapılamadı: $e');
+      notifyListeners();
     }
   }
 }

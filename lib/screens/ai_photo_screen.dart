@@ -71,6 +71,7 @@ class _AiPhotoScreenState extends State<AiPhotoScreen> {
       final r = await suggestFromPhoto(bytes, note: _note.text, lang: store.settings.languageCode);
       if (mounted) setState(() => _result = r);
     } catch (e) {
+      store.refundAiQuota(); // başarısız istek günlük haktan düşülmez
       final msg = '$e';
       if (mounted) {
         setState(() => _error = msg.contains('App Check') || msg.contains('app-check') || msg.contains('403')
