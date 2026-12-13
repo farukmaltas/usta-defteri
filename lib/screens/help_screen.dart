@@ -71,6 +71,7 @@ const _tr = <_Topic>[
   _Topic(Icons.smart_toy_outlined, 'Usta Asistanı (yapay zekâ)', [
     'Arıza, hata kodu, malzeme hesabı, montaj sorularınızı yazın ya da sesle sorun; fotoğraf da ekleyebilirsiniz.',
     'Bir işin içinden açarsanız asistan o işin bilgilerini bilerek cevap verir.',
+    'Fotoğraf gönderip "röle nerede?", "hangi kablo?" gibi sorun: asistan yeri fotoğrafın üstünde numaralı kutuyla gösterir. Fotoğrafa dokunup yakınlaştırabilirsiniz. Aynı sohbette yeni fotoğraf göndermeden sorduğunuz sorular da son fotoğrafa göre cevaplanır.',
     'Fotoğraftan malzeme önerisi: iş ekranında fotoğrafı seçin, gereken malzemeleri listeler, tek dokunuşla işe ekler.',
     'Günlük 60 soru hakkı vardır. Müşteri adı, telefonu ve adresi yapay zekâya gönderilmez.',
     'Yapay zekâ yanılabilir; elektrik ve gaz işlerinde güvenlik kurallarına her zaman uyun.',
@@ -137,6 +138,7 @@ const _en = <_Topic>[
   _Topic(Icons.smart_toy_outlined, 'AI assistant', [
     'Ask about faults, error codes, material estimates or installation, by text, voice or photo.',
     'Opened from a job, it knows that job\'s details. 60 questions per day. Customer name, phone and address are never sent.',
+    'Send a photo and ask "where is the relay?": the assistant marks the spot on the photo with numbered boxes; tap to zoom.',
     'AI can be wrong; always follow safety rules for electrical and gas work.',
   ]),
   _Topic(Icons.delete_outline, 'Deleting and undo', [

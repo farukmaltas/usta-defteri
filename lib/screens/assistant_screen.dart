@@ -14,6 +14,7 @@ import '../l10n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../manage_actions.dart';
+import 'marked_photo.dart';
 import '../utils.dart';
 import '../widgets.dart';
 
@@ -321,6 +322,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     itemCount: msgs.length,
                     itemBuilder: (ctx, i) => _Bubble(
                       msg: msgs[i],
+                      markPhoto: msgs[i].role == 'model' && i > 0 ? activePhoto(msgs, i - 1) : null,
                       typing: _busy && i == msgs.length - 1 && msgs[i].role == 'model',
                     ),
                   ),
@@ -395,7 +397,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
 class _Bubble extends StatelessWidget {
   final ChatMessage msg;
   final bool typing;
-  const _Bubble({required this.msg, this.typing = false});
+  /// Cevaptaki işaretlerin çizileceği fotoğraf (sorunun ait olduğu fotoğraf)
+  final String? markPhoto;
+  const _Bubble({required this.msg, this.typing = false, this.markPhoto});
 
   @override
   Widget build(BuildContext context) {
@@ -405,6 +409,7 @@ class _Bubble extends StatelessWidget {
     final l = context.l;
     final bg = mine ? AppColors.navy : theme.cardTheme.color ?? theme.colorScheme.surface;
     final fg = mine ? Colors.white : theme.colorScheme.onSurface;
+    final (text, marks) = mine ? (msg.text, const <PhotoMark>[]) : splitMarks(msg.text);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -445,8 +450,15 @@ class _Bubble extends StatelessWidget {
                   ),
                 ),
               ])
-            else if (msg.text.isNotEmpty)
-              mine ? Text(msg.text, style: TextStyle(color: fg)) : RichAnswer(msg.text, color: fg),
+            else ...[
+              // Yapay zekânın fotoğrafta gösterdiği yerler
+              if (marks.isNotEmpty && markPhoto != null && !typing)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: MarkedPhoto(file: store.photoFile(markPhoto!), marks: marks),
+                ),
+              if (text.isNotEmpty) mine ? Text(text, style: TextStyle(color: fg)) : RichAnswer(text, color: fg),
+            ],
             if (!mine && msg.text.isNotEmpty && !typing)
               Align(
                 alignment: Alignment.centerRight,
@@ -455,7 +467,7 @@ class _Bubble extends StatelessWidget {
                   tooltip: l.t('copy'),
                   icon: const Icon(Icons.copy, size: 18),
                   onPressed: () {
-                    Clipboard.setData(ClipboardData(text: msg.text));
+                    Clipboard.setData(ClipboardData(text: text));
                     showSnack(context, l.t('copied'));
                   },
                 ),

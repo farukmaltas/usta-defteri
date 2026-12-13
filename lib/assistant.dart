@@ -6,7 +6,7 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'ai_assist.dart' show geminiChatModel;
+import 'ai_assist.dart' show geminiChatModel, geminiModel;
 
 /// Usta Asistanı: Gemini ile çok turlu sohbet (fotoğraf destekli).
 class ChatMessage {
@@ -129,6 +129,13 @@ Güvenlik (her zaman):
 - Doğalgaz tesisatı ve kombi bağlantısı gibi işler yetkili firma/sertifika gerektirir; yasal ve güvenlik sınırlarını hatırlat.
 - Hayati tehlikede 112.
 
+Fotoğrafta yer gösterme:
+- Usta fotoğraftaki bir parçanın/yerin nerede olduğunu sorarsa (ör. "ana kartta röle nerede", "hangi kablo", "sızıntı nereden") ya da cevabında fotoğraftaki belirli bir parçayı işaret etmen gerekiyorsa, cevabının EN SONUNA her parça için ayrı bir satır ekle:
+[[İŞARET|kısa etiket|ymin,xmin,ymax,xmax]]
+- Koordinatlar fotoğrafa göre 0-1000 arası normalize tam sayılardır (sol üst 0,0). Kutuyu parçayı sıkıca saracak şekilde ver. En fazla 4 işaret.
+- Metinde parçalara işaret numarasıyla atıf yap: (1), (2)…
+- Parçayı fotoğrafta göremiyorsan işaret koyma, bunu söyle ve daha yakından/başka açıdan fotoğraf iste.
+
 Sadece ustalık, tadilat, malzeme, iş yönetimi (teklif, müşteri, tahsilat) ve bu uygulamanın kullanımıyla ilgili konularda yardım et; konu dışı isteklere kibarca bu alana dönmeyi öner.'''
       : '''You are "Craft Assistant": you help plumbers, gas/boiler technicians, electricians, HVAC, painting, tiling and renovation tradespeople, speaking like a tradesperson with 25 years of experience.
 
@@ -146,6 +153,13 @@ Safety (always):
 - Gas installations and boiler connections require licensed/certified work; mention legal and safety limits.
 - In life-threatening situations, call emergency services.
 
+Pointing at the photo:
+- If the user asks where a part/spot is in the photo, or your answer needs to point at a specific part, add at the VERY END one line per part:
+[[MARK|short label|ymin,xmin,ymax,xmax]]
+- Coordinates are integers normalized 0-1000 relative to the photo (top-left 0,0); box tightly around the part. At most 4 marks.
+- Refer to them in the text as (1), (2)…
+- If you cannot see the part, put no mark, say so and ask for a closer photo.
+
 Only help with trade work, renovation, materials, job management (quotes, customers, payments) and using this app; politely steer off-topic requests back.''';
   final ctx = <String>[
     if (businessName != null && businessName.isNotEmpty) tr ? 'Ustanın firması: $businessName' : 'Business: $businessName',
@@ -161,18 +175,22 @@ Stream<String> askAssistant({
   required String systemPrompt,
   required Future<List<int>?> Function(String imageName) readImage,
 }) async* {
-  final model = FirebaseAI.googleAI().generativeModel(
-    model: geminiChatModel,
-    systemInstruction: Content.system(systemPrompt),
-    // Uzun "düşünme" ilk cevabı geciktiriyordu: düşük düşünme seviyesi + cevap uzunluğu sınırı
-    generationConfig: GenerationConfig(
-      temperature: 0.4,
-      maxOutputTokens: 1500,
-    ),
-  );
   final msgs = convo.messages.where((m) => m.text.trim().isNotEmpty || m.image != null).toList();
   if (msgs.isEmpty || msgs.last.role != 'user') return;
   final last = msgs.last;
+  // Sorunun ait olduğu fotoğraf: bu mesajdaki ya da sohbetteki son fotoğraf
+  // (ör. önce ana kart fotoğrafı, sonra "röle nerede?" sorusu)
+  final photo = activePhoto(msgs);
+  // Fotoğraflı sorularda yer tespiti için görsel yeteneği güçlü model, diğerlerinde hızlı model
+  final model = FirebaseAI.googleAI().generativeModel(
+    model: photo != null ? geminiModel : geminiChatModel,
+    systemInstruction: Content.system(systemPrompt),
+    generationConfig: GenerationConfig(
+      temperature: 0.3,
+      maxOutputTokens: 1800,
+      thinkingConfig: photo != null ? ThinkingConfig.withThinkingLevel(ThinkingLevel.low) : null,
+    ),
+  );
   // Geçmiş: son 12 mesaj, maliyet için eski fotoğraflar metin olarak geçer
   final past = msgs.sublist(max(0, msgs.length - 13), msgs.length - 1);
   final history = <Content>[
@@ -186,8 +204,8 @@ Stream<String> askAssistant({
     history.removeAt(0);
   }
   final parts = <Part>[];
-  if (last.image != null) {
-    final bytes = await readImage(last.image!);
+  if (photo != null) {
+    final bytes = await readImage(photo);
     if (bytes != null) parts.add(InlineDataPart('image/jpeg', Uint8List.fromList(bytes)));
   }
   parts.add(TextPart(last.text.trim().isEmpty ? 'Bu fotoğrafta ne görüyorsun, olası sorun ne?' : last.text));
@@ -196,4 +214,40 @@ Stream<String> askAssistant({
     final t = chunk.text;
     if (t != null && t.isNotEmpty) yield t;
   }
+}
+
+
+/// Sohbette sorunun ait olduğu fotoğraf: son kullanıcı mesajından geriye, en yakın fotoğraf (son 8 mesaj içinde).
+String? activePhoto(List<ChatMessage> msgs, [int? uptoIndex]) {
+  final end = uptoIndex ?? msgs.length - 1;
+  for (var i = end; i >= 0 && i >= end - 8; i--) {
+    if (msgs[i].role == 'user' && msgs[i].image != null) return msgs[i].image;
+  }
+  return null;
+}
+
+/// Cevaptaki fotoğraf işareti: 0-1000 normalize kutu.
+class PhotoMark {
+  final String label;
+  final double ymin, xmin, ymax, xmax;
+  const PhotoMark(this.label, this.ymin, this.xmin, this.ymax, this.xmax);
+}
+
+final _markRe = RegExp(r'\[\[\s*(?:İŞARET|ISARET|MARK)\s*\|([^|\]]*)\|\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\]\]', caseSensitive: false);
+
+/// Cevap metnini işaretlerden ayırır. Yazılırken yarım kalan "[[" kısmı da gizlenir.
+(String, List<PhotoMark>) splitMarks(String text) {
+  final marks = <PhotoMark>[];
+  for (final m in _markRe.allMatches(text)) {
+    double v(int g) => (double.tryParse(m.group(g)!) ?? 0).clamp(0, 1000).toDouble();
+    var y1 = v(2), x1 = v(3), y2 = v(4), x2 = v(5);
+    if (y2 < y1) (y1, y2) = (y2, y1);
+    if (x2 < x1) (x1, x2) = (x2, x1);
+    if (y2 - y1 < 5 || x2 - x1 < 5) continue;
+    if (marks.length < 6) marks.add(PhotoMark(m.group(1)!.trim(), y1, x1, y2, x2));
+  }
+  var clean = text.replaceAll(_markRe, '');
+  final open = clean.lastIndexOf('[[');
+  if (open >= 0 && !clean.substring(open).contains(']]')) clean = clean.substring(0, open);
+  return (clean.trimRight(), marks);
 }
