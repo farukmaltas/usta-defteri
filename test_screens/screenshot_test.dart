@@ -217,6 +217,17 @@ void main() {
     await _shot('21_is_islemleri');
   });
 
+  testWidgets('22 yardım', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Ayarlar'));
+    await tester.scrollUntilVisible(find.text('Yardım'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Yardım'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('İş ve teklif oluşturma'));
+    await tester.pumpAndSettle();
+    await _shot('22_yardim');
+  });
+
   testWidgets('09 işletme bilgileri', (tester) async {
     await _pump(tester, _seed());
     await _tap(tester, find.text('Ayarlar'));

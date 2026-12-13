@@ -16,6 +16,7 @@ import 'lock_screen.dart';
 import '../cloud_sync.dart';
 import '../drive_backup.dart';
 import '../manage_actions.dart';
+import 'help_screen.dart';
 import '../utils.dart' show formatTime, formatDate, openUrl;
 
 class SettingsScreen extends StatefulWidget {
@@ -262,6 +263,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 16),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const IconBadge(Icons.help_outline, AppColors.green),
+            title: Text(l.t('help')),
+            subtitle: Text(l.t('helpHint')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpScreen())),
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const IconBadge(Icons.privacy_tip_outlined, AppColors.blue),
