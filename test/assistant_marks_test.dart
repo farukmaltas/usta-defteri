@@ -33,4 +33,12 @@ void main() {
     ];
     expect(activePhoto(msgs), 'ai_1.jpg');
   });
+
+  test('güvenlik kartı: gaz ve elektrik algılanır, "fazla" kelimesi elektrik sayılmaz', () {
+    expect(safetyKind('Kombide gaz kokusu var', ''), SafetyKind.gas);
+    expect(safetyKind('Pano neden atıyor?', ''), SafetyKind.electric);
+    expect(safetyKind('KAÇAK AKIM rölesi', ''), SafetyKind.electric);
+    expect(safetyKind('Fazla boya aldım, ne yapayım?', ''), isNull);
+    expect(safetyKind('Fayans fire oranı', 'Yüzde 10 ekleyin'), isNull);
+  });
 }

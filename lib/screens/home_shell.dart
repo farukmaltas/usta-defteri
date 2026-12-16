@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n.dart';
 import '../notifications.dart';
 import '../drive_backup.dart';
+import 'onboarding_screen.dart';
 import '../store.dart';
 import 'agenda_screen.dart';
 import 'customers_screen.dart';
@@ -27,6 +28,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final store = context.read<AppStore>();
+      if (!store.settings.onboarded) {
+        if (store.jobs.isNotEmpty || store.customers.isNotEmpty || store.settings.businessName.isNotEmpty) {
+          // Mevcut kullanıcı: kurulumu gösterme (meslek İşletme bilgilerinden seçilebilir)
+          store.settings.onboarded = true;
+          store.saveSettings();
+        } else {
+          Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const OnboardingScreen()));
+        }
+      }
       if (store.settings.notificationsEnabled) Reminders.requestPermission();
       DriveBackup.instance.autoIfDue(store);
     });

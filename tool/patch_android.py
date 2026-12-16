@@ -179,4 +179,17 @@ for f in [root / "build.gradle.kts", root / "settings.gradle.kts", root / "build
     else:
         t = t.replace("mavenCentral()", f"maven {{ url '{MIRROR}' }}\n        mavenCentral()")
     f.write_text(t)
+# Crashlytics: SDK açılışta "build id" kaynağı arar. Bu kaynak normalde Crashlytics Gradle eklentisi
+# (google-services.json gerektirir) tarafından eklenir. Eklentiyi kullanmadan, her derlemeye benzersiz
+# bir kimlik yazıyoruz; Dart hataları ve çökmeler raporlanır.
+import uuid
+res_values = root / "app/src/main/res/values"
+res_values.mkdir(parents=True, exist_ok=True)
+bid = uuid.uuid4().hex
+(res_values / "crashlytics_build_id.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+    f'    <string name="com.google.firebase.crashlytics.mapping_file_id" translatable="false">{bid}</string>\n'
+    f'    <string name="com.crashlytics.android.build_id" translatable="false">{bid}</string>\n'
+    '</resources>\n'
+)
 print("android patch tamam")

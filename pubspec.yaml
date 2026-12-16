@@ -35,6 +35,8 @@ dependencies:
   firebase_ai: ^5.2.0
   google_sign_in: ^7.2.0
   http: any
+  cryptography: ^2.7.0
+  firebase_crashlytics: any
 
 dev_dependencies:
   flutter_test:

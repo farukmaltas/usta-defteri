@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../actions.dart';
 import '../ai_assist.dart';
 import '../manage_actions.dart';
+import '../ai_quota.dart';
 import '../cloud_sync.dart';
 import '../l10n.dart';
 import '../models.dart';
@@ -60,8 +61,8 @@ class _AiPhotoScreenState extends State<AiPhotoScreen> {
       return;
     }
     if (!await ensureAiConsent(context) || !mounted) return;
-    if (!store.useAiQuota(dailyLimit)) {
-      setState(() => _error = l.t('aiLimit', {'n': '$dailyLimit'}));
+    if (!await AiQuota.hasLeft(dailyLimit) || !mounted || !store.useAiQuota(dailyLimit)) {
+      if (mounted) setState(() => _error = l.t('aiLimit', {'n': '$dailyLimit'}));
       return;
     }
     setState(() {
@@ -71,6 +72,7 @@ class _AiPhotoScreenState extends State<AiPhotoScreen> {
     try {
       final bytes = await File(_photoPath!).readAsBytes();
       final r = await suggestFromPhoto(bytes, note: _note.text, lang: store.settings.languageCode);
+      AiQuota.commit();
       if (mounted) setState(() => _result = r);
     } catch (e) {
       store.refundAiQuota(); // başarısız istek günlük haktan düşülmez

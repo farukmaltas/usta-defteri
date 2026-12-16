@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../actions.dart';
 import '../l10n.dart';
 import '../store.dart';
+import '../trades.dart';
 import '../widgets.dart';
 
 /// Firma adı, usta adı, telefon, IBAN, para birimi ve teklif süresi.
@@ -24,6 +25,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
   late final TextEditingController _review;
   double _vatRate = 0;
   bool _vatIncluded = true;
+  String _trade = '';
 
   @override
   void initState() {
@@ -38,6 +40,7 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
     _review = TextEditingController(text: s.reviewLink);
     _vatRate = s.defaultVatRate;
     _vatIncluded = s.defaultVatIncluded;
+    _trade = s.trade;
   }
 
   @override
@@ -60,7 +63,8 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
       ..quoteValidityDays = int.tryParse(_validity.text.trim()) ?? s.quoteValidityDays
       ..defaultVatRate = _vatRate
       ..defaultVatIncluded = _vatIncluded
-      ..reviewLink = _review.text.trim();
+      ..reviewLink = _review.text.trim()
+      ..trade = _trade;
     store.saveSettings();
     showSnack(context, context.l.t('saved'));
     Navigator.pop(context);
@@ -111,6 +115,19 @@ class _BusinessInfoScreenState extends State<BusinessInfoScreen> {
           Text(l.t('settingsBusinessHint'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 12),
           _field(_business, l.t('businessName'), Icons.storefront_outlined, caps: TextCapitalization.words),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DropdownButtonFormField<String>(
+              initialValue: tradeById(_trade) == null ? '' : _trade,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l.t('trade'), prefixIcon: const Icon(Icons.handyman_outlined)),
+              items: [
+                DropdownMenuItem(value: '', child: Text(l.t('tradeNone'))),
+                for (final t in trades) DropdownMenuItem(value: t.id, child: Text(t.label(context.read<AppStore>().settings.languageCode))),
+              ],
+              onChanged: (v) => setState(() => _trade = v ?? ''),
+            ),
+          ),
           _field(_owner, l.t('ownerName'), Icons.person_outline, caps: TextCapitalization.words),
           _field(_phone, l.t('phone'), Icons.phone_outlined, keyboard: TextInputType.phone),
           _field(_iban, l.t('iban'), Icons.account_balance_outlined, caps: TextCapitalization.characters),

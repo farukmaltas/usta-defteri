@@ -22,7 +22,11 @@ import 'store.dart';
 /// Yapı: users/{uid}/{koleksiyon}/{kayıtId} = {d: kayıt, u: zaman, dev: cihaz}
 ///        users/{uid}/meta/settings          = {d: ortak ayarlar}
 /// Her kaydın son eşitlenen hâlinin özeti (hash) telefonda tutulur; yalnızca değişen kayıtlar gönderilir.
-/// Çakışmada son yazan kazanır. Fotoğraflar şimdilik sadece telefonda kalır.
+/// Çakışmada son yazan kazanır (işlerde ödemeler birleştirilir). Fotoğraflar sadece telefonda kalır.
+///
+/// Maliyet: her koleksiyon için en son görülen sunucu zamanı (imleç) saklanır; açılışta sadece
+/// o zamandan sonra değişen kayıtlar okunur. Silmeler kaydı yok etmek yerine "silindi" işaretiyle
+/// yazılır ki diğer telefonlar bu sorguda silmeyi de görsün.
 class CloudSync extends ChangeNotifier {
   CloudSync._();
   static final CloudSync instance = CloudSync._();
@@ -44,6 +48,10 @@ class CloudSync extends ChangeNotifier {
   File? _stateFile;
   String _deviceId = '';
   Map<String, Map<String, String>> _last = {};
+  /// Koleksiyon başına en son görülen sunucu yazma zamanı (ms)
+  Map<String, int> _cursor = {};
+  /// İmleçsiz (tam liste) dinlenen koleksiyonlar: sadece bunlarda eksik kayıt = silinmiş sayılır
+  final Set<String> _fullListen = {};
 
   User? get user => ready ? FirebaseAuth.instance.currentUser : null;
   bool get signedIn => user != null;
@@ -79,7 +87,10 @@ class CloudSync extends ChangeNotifier {
     await _loadState();
     // Veri dosyası bozuk açıldıysa: buluttaki her şeyi yeniden indir (kurtarma),
     // ama kullanıcı karar verene kadar buluta hiçbir şey gönderme / silme.
-    if (!store.safeToWrite) _last = {};
+    if (!store.safeToWrite) {
+      _last = {};
+      _cursor = {};
+    }
     store.addListener(_onLocalChange);
     _authSub = FirebaseAuth.instance.authStateChanges().listen((u) {
       if (u != null) {
@@ -153,6 +164,7 @@ class CloudSync extends ChangeNotifier {
     // 4) Hesap
     await u.delete();
     _last = {};
+    _cursor = {};
     lastSync = null;
     await _saveState();
     try {
@@ -165,6 +177,7 @@ class CloudSync extends ChangeNotifier {
     if (!ready) return;
     _stop();
     _last = {};
+    _cursor = {};
     await _saveState();
     try {
       await GoogleSignIn.instance.signOut();
@@ -185,6 +198,8 @@ class CloudSync extends ChangeNotifier {
         _last = {
           for (final e in last.entries) e.key.toString(): Map<String, String>.from(e.value as Map),
         };
+        final cur = (m['cursor'] as Map?) ?? {};
+        _cursor = {for (final e in cur.entries) e.key.toString(): (e.value as num).toInt()};
         final ls = m['lastSync'] as String?;
         if (ls != null) lastSync = DateTime.tryParse(ls);
       }
@@ -202,6 +217,7 @@ class CloudSync extends ChangeNotifier {
       await f.writeAsString(jsonEncode({
         'device': _deviceId,
         'last': _last,
+        'cursor': _cursor,
         'lastSync': lastSync?.toIso8601String(),
       }));
     } catch (_) {}
@@ -216,8 +232,17 @@ class CloudSync extends ChangeNotifier {
     _initialPulled = false;
     _firstSnapshots.clear();
     final root = _root(uid);
+    _fullListen.clear();
     for (final c in AppStore.syncCollections) {
-      _subs.add(root.collection(c).snapshots(includeMetadataChanges: true).listen(
+      final cur = _cursor[c];
+      Query<Map<String, dynamic>> q = root.collection(c);
+      if (cur == null || _last[c] == null) {
+        _fullListen.add(c); // ilk eşitleme: tam liste (bir kez)
+      } else {
+        // Saat farkı ve geç onaylanan yazmalar için 10 dk pay
+        q = q.where('u', isGreaterThan: Timestamp.fromMillisecondsSinceEpoch(cur - 10 * 60 * 1000));
+      }
+      _subs.add(q.snapshots(includeMetadataChanges: true).listen(
             (snap) => _onRemote(c, snap),
             onError: (e) => _setError('$e'),
           ));
@@ -258,6 +283,7 @@ class CloudSync extends ChangeNotifier {
     final changes = <(String, String, Map<String, dynamic>?)>[];
     final merged = <String, String>{}; // birleştirilen iş → bulut sürümünün özeti
     Map<String, Map<String, dynamic>>? localMap;
+    var maxU = _cursor[c] ?? 0;
     for (final ch in snap.docChanges) {
       final doc = ch.doc;
       if (doc.metadata.hasPendingWrites) continue; // kendi yazdığımız, henüz onaylanmamış
@@ -267,7 +293,16 @@ class CloudSync extends ChangeNotifier {
         last.remove(id);
         continue;
       }
-      final raw = doc.data()?['d'];
+      final docData = doc.data();
+      final u = docData?['u'];
+      if (u is Timestamp && u.millisecondsSinceEpoch > maxU) maxU = u.millisecondsSinceEpoch;
+      // "Silindi" işareti: başka telefonda silinmiş
+      if (docData?['del'] == true) {
+        if (store.collectionMap(c).containsKey(id)) changes.add((c, id, null));
+        last.remove(id);
+        continue;
+      }
+      final raw = docData?['d'];
       if (raw is! Map) continue;
       final data = Map<String, dynamic>.from(raw);
       final h = _hash(data);
@@ -287,7 +322,7 @@ class CloudSync extends ChangeNotifier {
     }
     // Başka telefonda, bu uygulama kapalıyken silinmiş kayıtlar:
     // sunucudan gelen ilk tam listede yoksa ve burada değiştirilmemişse, burada da silinir.
-    if (!snap.metadata.isFromCache && !_firstSnapshots.contains(c)) {
+    if (!snap.metadata.isFromCache && !_firstSnapshots.contains(c) && _fullListen.contains(c)) {
       final present = {for (final d in snap.docs) d.id};
       final local = store.collectionMap(c);
       for (final id in last.keys.toList()) {
@@ -317,6 +352,11 @@ class CloudSync extends ChangeNotifier {
         _debounce = Timer(const Duration(seconds: 2), push);
       }
       _touch();
+    }
+    // Sunucudan gelen listeyle imleci ilerlet (bir sonraki açılışta sadece yeniler okunur)
+    if (!snap.metadata.isFromCache && maxU > (_cursor[c] ?? 0)) {
+      _cursor[c] = maxU;
+      _saveState();
     }
     // İlk eşitleme yalnızca sunucudan gelen güncel listeyle sayılır (önbellek eski olabilir)
     if (!snap.metadata.isFromCache) _markFirst(c);
@@ -380,7 +420,9 @@ class CloudSync extends ChangeNotifier {
           }
         });
         for (final id in last.keys) {
-          if (!current.containsKey(id)) ops.add((root.collection(c).doc(id), null));
+          if (!current.containsKey(id)) {
+            ops.add((root.collection(c).doc(id), {'del': true, 'u': FieldValue.serverTimestamp(), 'dev': _deviceId}));
+          }
         }
         newLast[c] = nl;
       }

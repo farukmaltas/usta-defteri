@@ -1,3 +1,7 @@
+import 'dart:ui';
+
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -22,7 +26,24 @@ Future<void> main() async {
   store.addListener(() => Reminders.scheduleSoon(store));
   Reminders.scheduleSoon(store);
   await CloudSync.instance.init(store); // internet olmasa da açılış engellenmez
+  await _initCrashReports(store);
   runApp(ChangeNotifierProvider<AppStore>.value(value: store, child: const UstaApp()));
+}
+
+/// Çökme ve hata raporları (Firebase Crashlytics). Kullanıcı ayarlardan kapatabilir.
+Future<void> _initCrashReports(AppStore store) async {
+  if (!CloudSync.instance.ready) return;
+  try {
+    final c = FirebaseCrashlytics.instance;
+    await c.setCrashlyticsCollectionEnabled(store.settings.crashReports && !kDebugMode);
+    FlutterError.onError = c.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      c.recordError(error, stack, fatal: true);
+      return true;
+    };
+  } catch (e) {
+    debugPrint('Crashlytics başlatılamadı: $e');
+  }
 }
 
 class UstaApp extends StatelessWidget {

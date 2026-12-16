@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../calc.dart';
 import '../store.dart';
+import '../trades.dart';
 import '../widgets.dart';
 
 /// Çok fonksiyonlu hesap makinesi: standart hesap makinesi + usta hesapları.
@@ -248,6 +249,19 @@ class _Field {
   const _Field(this.key, this.label, [this.init = '']);
 }
 
+final _toolIds = <IconData, String>{
+  Icons.receipt_long_outlined: 'vat',
+  Icons.trending_up: 'markup',
+  Icons.square_foot: 'room',
+  Icons.grid_view: 'tiles',
+  Icons.format_paint_outlined: 'paint',
+  Icons.layers_outlined: 'concrete',
+  Icons.bolt: 'power',
+  Icons.cable: 'vdrop',
+  Icons.water_drop_outlined: 'pipe',
+  Icons.swap_horiz: 'units',
+};
+
 class _Tool {
   final IconData icon;
   final Color color;
@@ -406,10 +420,24 @@ class _TradeTools extends StatelessWidget {
         ];
       }),
     ];
+    // Seçilen mesleğe göre ilgili hesaplar öne alınır (KDV ve kâr her zaman en üstte kalır)
+    String idOf(_Tool t) => _toolIds[t.icon] ?? '';
+    final pref = tradeById(context.read<AppStore>().settings.trade)?.tools ?? const <String>[];
+    int rank(_Tool t) {
+      final id = idOf(t);
+      if (id == 'vat' || id == 'markup') return -1;
+      final i = pref.indexOf(id);
+      return i < 0 ? 100 : i;
+    }
+    final ordered = [...tools.asMap().entries]
+      ..sort((a, b) {
+        final c = rank(a.value).compareTo(rank(b.value));
+        return c != 0 ? c : a.key.compareTo(b.key);
+      });
 
     return ListView(
       padding: EdgeInsets.fromLTRB(12, 12, 12, 24 + MediaQuery.paddingOf(context).bottom),
-      children: [for (final t in tools) _ToolCard(tool: t, tr: tr)],
+      children: [for (final e in ordered) _ToolCard(key: ValueKey(e.key), tool: e.value, tr: tr)],
     );
   }
 }
@@ -417,7 +445,7 @@ class _TradeTools extends StatelessWidget {
 class _ToolCard extends StatefulWidget {
   final _Tool tool;
   final bool tr;
-  const _ToolCard({required this.tool, required this.tr});
+  const _ToolCard({super.key, required this.tool, required this.tr});
   @override
   State<_ToolCard> createState() => _ToolCardState();
 }

@@ -114,7 +114,7 @@ class AssistantStore extends ChangeNotifier {
   }
 }
 
-String assistantSystemPrompt(String lang, {String? jobContext, String? businessName}) {
+String assistantSystemPrompt(String lang, {String? jobContext, String? businessName, String? trade}) {
   final tr = lang == 'tr';
   final base = tr
       ? '''Sen "Usta Asistanı"sın: Türkiye'de çalışan tesisatçı, doğalgaz/kombi, elektrik, klima, boya-badana, seramik ve genel tadilat ustalarına yardım eden, 25 yıllık deneyimli bir usta gibi konuşan bir yardımcısın.
@@ -167,6 +167,7 @@ Pointing at the photo:
 Only help with trade work, renovation, materials, job management (quotes, customers, payments) and using this app; politely steer off-topic requests back.''';
   final ctx = <String>[
     if (businessName != null && businessName.isNotEmpty) tr ? 'Ustanın firması: $businessName' : 'Business: $businessName',
+    if (trade != null && trade.isNotEmpty) tr ? 'Ustanın mesleği: $trade (cevapları bu mesleğe göre ver)' : 'Trade: $trade (tailor answers to this trade)',
     if (jobContext != null && jobContext.isNotEmpty)
       tr ? 'Usta şu anda bu iş üzerinde çalışıyor:\n$jobContext' : 'The tradesperson is working on this job:\n$jobContext',
   ];
@@ -254,4 +255,30 @@ final _markRe = RegExp(r'\[\[\s*(?:İŞARET|ISARET|MARK)\s*\|([^|\]]*)\|\s*(\d+)
   final open = clean.lastIndexOf('[[');
   if (open >= 0 && !clean.substring(open).contains(']]')) clean = clean.substring(0, open);
   return (clean.trimRight(), marks);
+}
+
+/// Tehlikeli konu algılama (kural tabanlı): soru veya cevap gaz ya da elektrik tehlikesi içeriyorsa
+/// cevabın üstünde sabit bir güvenlik kartı gösterilir. Yapay zekânın uyarıyı unutmasına güvenilmez.
+enum SafetyKind { gas, electric }
+
+final _gasRe = RegExp(
+    r'\b(dogalgaz|dogal gaz|gaz kokusu|gaz kacagi|gaz kacak|karbonmonoksit|karbon monoksit|monoksit|lpg|tup gaz|bacadan|baca gazi|yanma odasi|gaz valfi|gaz vanasi|gas leak|carbon monoxide|smell of gas)\b');
+final _elecRe = RegExp(
+    r'\b(sigorta kutusu|elektrik panosu|pano|kacak akim|kacak akim rolesi|faz|notr|toprak hatti|topraklama|380 ?v|220 ?v|230 ?v|yuksek gerilim|elektrik carp\w*|kivilcim|yanik kokusu|kisa devre|canli uc|breaker|live wire|short circuit|electric shock)\b');
+
+SafetyKind? safetyKind(String question, String answer) {
+  String fold(String s) => s
+      .toLowerCase()
+      .replaceAll('ı', 'i')
+      .replaceAll('İ', 'i')
+      .replaceAll('i̇', 'i')
+      .replaceAll('ş', 's')
+      .replaceAll('ğ', 'g')
+      .replaceAll('ü', 'u')
+      .replaceAll('ö', 'o')
+      .replaceAll('ç', 'c');
+  final t = '${fold(question)} ${fold(answer)}';
+  if (_gasRe.hasMatch(t)) return SafetyKind.gas;
+  if (_elecRe.hasMatch(t)) return SafetyKind.electric;
+  return null;
 }

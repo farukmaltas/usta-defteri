@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'actions.dart';
+import 'backup_crypto.dart';
 import 'cloud_sync.dart';
 import 'l10n.dart';
 import 'models.dart';
@@ -336,4 +337,87 @@ Future<bool> ensureAiConsent(BuildContext context) async {
     return true;
   }
   return false;
+}
+
+
+/// Paylaşılan/indirilen yedeğe parola: "" = parolasız, null = vazgeçildi.
+Future<String?> askBackupPassword(BuildContext context) async {
+  final l = context.l;
+  final p1 = TextEditingController();
+  final p2 = TextEditingController();
+  String? err;
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setD) => AlertDialog(
+        icon: const Icon(Icons.lock_outline, size: 36),
+        title: Text(l.t('backupPwTitle')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(l.t('backupPwHint')),
+            const SizedBox(height: 12),
+            TextField(controller: p1, obscureText: true, decoration: InputDecoration(labelText: l.t('backupPw'))),
+            const SizedBox(height: 8),
+            TextField(
+              controller: p2,
+              obscureText: true,
+              decoration: InputDecoration(labelText: l.t('backupPwRepeat'), errorText: err),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.t('cancel'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text(l.t('backupNoPw'))),
+          FilledButton.icon(
+            onPressed: () {
+              if (p1.text.length < 4) return setD(() => err = l.t('backupPwShort'));
+              if (p1.text != p2.text) return setD(() => err = l.t('backupPwMismatch'));
+              Navigator.pop(ctx, p1.text);
+            },
+            icon: const Icon(Icons.lock),
+            label: Text(l.t('backupPwSet')),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Parolalı yedekse parolayı sorar; yanlışsa tekrar sorar.
+Future<void> restoreWithPassword(BuildContext context, Future<void> Function(String? pw) run) async {
+  final l = context.l;
+  String? pw;
+  String? err;
+  while (true) {
+    try {
+      await run(pw);
+      return;
+    } on PasswordRequiredException {
+      // aşağıda sorulur
+    } on WrongPasswordException {
+      err = l.t('backupPwWrong');
+    }
+    if (!context.mounted) return;
+    final c = TextEditingController();
+    final e = err;
+    pw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.lock_outline, size: 36),
+        title: Text(l.t('backupPwAsk')),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          obscureText: true,
+          decoration: InputDecoration(labelText: l.t('backupPw'), errorText: e),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.t('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(l.t('backupRestore'))),
+        ],
+      ),
+    );
+    if (pw == null) throw Exception(l.t('cancel'));
+  }
 }

@@ -14,6 +14,7 @@ import 'catalog_screen.dart';
 import 'workers_screen.dart';
 import 'lock_screen.dart';
 import '../cloud_sync.dart';
+import '../crash_reports.dart';
 import '../drive_backup.dart';
 import '../manage_actions.dart';
 import 'help_screen.dart';
@@ -546,10 +547,12 @@ class GeneralSettingsScreen extends StatelessWidget {
                         style: FilledButton.styleFrom(backgroundColor: AppColors.blue),
                         onPressed: () async {
                           try {
-                            final bytes = await store.createBackupZip();
+                            final pw = await askBackupPassword(context);
+                            if (pw == null) return;
+                            final bytes = await store.createBackupBytes(password: pw);
                             final path = await FilePicker.platform.saveFile(
                               dialogTitle: l.t('backupDownload'),
-                              fileName: store.backupZipName,
+                              fileName: pw.isEmpty ? store.backupZipName : store.backupEncName,
                               bytes: bytes,
                             );
                             if (path != null && context.mounted) showSnack(context, l.t('backupSaved'));
@@ -564,7 +567,9 @@ class GeneralSettingsScreen extends StatelessWidget {
                         style: FilledButton.styleFrom(backgroundColor: AppColors.green),
                         onPressed: () async {
                           try {
-                            final f = await store.createBackupZipFile();
+                            final pw = await askBackupPassword(context);
+                            if (pw == null) return;
+                            final f = await store.createBackupZipFile(password: pw);
                             await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: f.uri.pathSegments.last));
                           } catch (e) {
                             if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
@@ -581,7 +586,7 @@ class GeneralSettingsScreen extends StatelessWidget {
                             if (path == null || !context.mounted) return;
                             final merge = await askRestoreMode(context);
                             if (merge == null) return;
-                            await store.restoreBackup(path, merge: merge);
+                            await restoreWithPassword(context, (pw) => store.restoreBackup(path, merge: merge, password: pw));
                             if (context.mounted) showSnack(context, l.t('backupRestored'));
                           } catch (e) {
                             if (context.mounted) showSnack(context, '${l.t('backupFailed')} ($e)');
@@ -643,6 +648,17 @@ class GeneralSettingsScreen extends StatelessWidget {
                 s.notificationsEnabled = v;
                 store.saveSettings();
                 if (v) await Reminders.requestPermission();
+              },
+            ),
+            SwitchListTile(
+              secondary: const IconBadge(Icons.bug_report_outlined, AppColors.purple),
+              title: Text(l.t('crashReports')),
+              subtitle: Text(l.t('crashReportsHint')),
+              value: s.crashReports,
+              onChanged: (v) {
+                s.crashReports = v;
+                store.saveSettings();
+                setCrashReports(v);
               },
             ),
           ]),

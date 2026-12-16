@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'backup_crypto.dart';
 import 'models.dart';
 import 'utils.dart' show foldTr;
 
@@ -223,6 +224,15 @@ class AppStore extends ChangeNotifier {
   }
 
   String get backupZipName => 'usta_defteri_yedek_${_stamp()}.zip';
+  /// Parolalı yedeğin adı (zip değil, şifreli dosya)
+  String get backupEncName => 'usta_defteri_yedek_${_stamp()}.udyedek';
+
+  /// Paylaşmak/indirmek için yedek: parola verilirse şifrelenir.
+  Future<Uint8List> createBackupBytes({String? password}) async {
+    final zip = await createBackupZip();
+    if (password == null || password.isEmpty) return zip;
+    return BackupCrypto.encrypt(zip, password);
+  }
 
   /// Profesyonel yedek: data.json + photos/ klasörü + logo, tek .zip dosyası.
   Future<Uint8List> createBackupZip() async {
@@ -248,9 +258,10 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Zip yedeği geçici klasöre yazar (paylaşmak için).
-  Future<File> createBackupZipFile() async {
-    final bytes = await createBackupZip();
-    final f = File('${(await getTemporaryDirectory()).path}/$backupZipName');
+  Future<File> createBackupZipFile({String? password}) async {
+    final enc = password != null && password.isNotEmpty;
+    final bytes = await createBackupBytes(password: password);
+    final f = File('${(await getTemporaryDirectory()).path}/${enc ? backupEncName : backupZipName}');
     await f.writeAsBytes(bytes, flush: true);
     return f;
   }
@@ -259,8 +270,12 @@ class AppStore extends ChangeNotifier {
   /// [merge] true: yedekteki kayıtlar eklenir/güncellenir, yedekte olmayanlar KORUNUR.
   /// [merge] false: mevcut veri yedektekiyle değiştirilir.
   /// Her iki durumda da bu telefona özel ayarlar (kilit/PIN, Drive, deneme) korunur.
-  Future<void> restoreBackup(String path, {bool merge = false}) async {
-    final raw = await File(path).readAsBytes();
+  Future<void> restoreBackup(String path, {bool merge = false, String? password}) async {
+    var raw = await File(path).readAsBytes();
+    if (BackupCrypto.isEncrypted(raw)) {
+      if (password == null || password.isEmpty) throw const PasswordRequiredException();
+      raw = await BackupCrypto.decrypt(raw, password);
+    }
     final isZip = raw.length > 4 && raw[0] == 0x50 && raw[1] == 0x4B; // "PK"
     if (isZip) {
       final archive = ZipDecoder().decodeBytes(raw);
@@ -527,7 +542,7 @@ class AppStore extends ChangeNotifier {
   /// Cihazlar arasında eşitlenen ayarlar (kilit, tema, dil gibi cihaza özel ayarlar hariç).
   static const _sharedSettingKeys = [
     'businessName', 'ownerName', 'phone', 'iban', 'currencySymbol', 'quoteValidityDays',
-    'defaultVatRate', 'defaultVatIncluded', 'reviewLink',
+    'defaultVatRate', 'defaultVatIncluded', 'reviewLink', 'trade',
   ];
 
   Map<String, dynamic> sharedSettings() {

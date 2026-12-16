@@ -209,8 +209,8 @@ void main() {
 
   testWidgets('24 hesap makinesi', (tester) async {
     await _pump(tester, _seed());
-    await tester.tap(find.byIcon(Icons.calculate_outlined));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Araçlar'));
+    await _tap(tester, find.text('Hesap makinesi'));
     for (final k in ['1', '2', '5', '0', '+', '2', '0', '%']) {
       await tester.tap(find.text(k).last);
       await tester.pump();
@@ -221,8 +221,8 @@ void main() {
 
   testWidgets('25 usta hesapları', (tester) async {
     await _pump(tester, _seed());
-    await tester.tap(find.byIcon(Icons.calculate_outlined));
-    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Araçlar'));
+    await _tap(tester, find.text('Hesap makinesi'));
     await tester.tap(find.text('Usta hesapları'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fayans / seramik'));
@@ -240,6 +240,21 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'mehmet');
     await tester.pumpAndSettle();
     await _shot('26_musteri_secici');
+  });
+
+  testWidgets('27 araçlar', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Araçlar'));
+    await _shot('27_araclar');
+  });
+
+  testWidgets('28 ilk kurulum', (tester) async {
+    final store = AppStore()..attachDirectory(Directory.systemTemp.createTempSync('usta'));
+    store.settings.trialStart = DateTime.now();
+    await _pump(tester, store);
+    await tester.tap(find.text('Tesisatçı'));
+    await tester.pumpAndSettle();
+    await _shot('28_ilk_kurulum');
   });
 
   testWidgets('23 işletmem', (tester) async {

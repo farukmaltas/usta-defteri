@@ -50,26 +50,16 @@ class DashboardScreen extends StatelessWidget {
       ),
       appBar: AppBar(
         title: Text(s.businessName.isEmpty ? l.t('appName') : s.businessName),
+        // Tek, yazılı "Araçlar" düğmesi: simgeleri tanımayan usta da bulur (F-1)
         actions: [
-          IconButton(
-            tooltip: l.t('calculator'),
-            icon: const Icon(Icons.calculate_outlined),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CalculatorScreen())),
-          ),
-          IconButton(
-            tooltip: l.t('voiceJob'),
-            icon: const Icon(Icons.mic_none),
-            onPressed: () => showVoiceJob(context),
-          ),
-          IconButton(
-            tooltip: l.t('scanReceipt'),
-            icon: const Icon(Icons.document_scanner_outlined),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReceiptScreen())),
-          ),
-          IconButton(
-            tooltip: l.t('reports'),
-            icon: const Icon(Icons.bar_chart),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton.icon(
+              style: appBarButtonStyle(),
+              onPressed: () => _showTools(context),
+              icon: const Icon(Icons.apps),
+              label: Text(l.t('tools')),
+            ),
           ),
         ],
       ),
@@ -415,4 +405,69 @@ class TodayJobCard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Araçlar: büyük, yazılı karolar.
+void _showTools(BuildContext context) {
+  final l = context.l;
+  final nav = Navigator.of(context);
+  final items = <(IconData, Color, String, String, VoidCallback)>[
+    (Icons.mic_none, AppColors.orange, l.t('voiceJob'), l.t('toolVoiceHint'), () => showVoiceJob(context)),
+    (Icons.document_scanner_outlined, AppColors.purple, l.t('scanReceipt'), l.t('toolReceiptHint'),
+        () => nav.push(MaterialPageRoute(builder: (_) => const ReceiptScreen()))),
+    (Icons.calculate_outlined, AppColors.teal, l.t('calculator'), l.t('toolCalcHint'),
+        () => nav.push(MaterialPageRoute(builder: (_) => const CalculatorScreen()))),
+    (Icons.bar_chart, AppColors.blue, l.t('reports'), l.t('toolReportsHint'),
+        () => nav.push(MaterialPageRoute(builder: (_) => const ReportsScreen()))),
+    (Icons.receipt_long_outlined, Colors.deepOrange, l.t('expenses'), l.t('toolExpensesHint'),
+        () => nav.push(MaterialPageRoute(builder: (_) => const ExpensesScreen()))),
+    (Icons.smart_toy_outlined, AppColors.navy, l.t('asstTitle'), l.t('toolAsstHint'),
+        () => nav.push(MaterialPageRoute(builder: (_) => const AssistantScreen()))),
+  ];
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l.t('tools'), style: Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.45,
+            children: [
+              for (final (icon, color, title, hint, onTap) in items)
+                Material(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onTap();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        IconBadge(icon, color),
+                        const Spacer(),
+                        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(ctx).textTheme.bodySmall),
+                      ]),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ]),
+      ),
+    ),
+  );
 }

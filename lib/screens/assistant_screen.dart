@@ -14,6 +14,8 @@ import '../l10n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../manage_actions.dart';
+import '../ai_quota.dart';
+import '../trades.dart';
 import 'marked_photo.dart';
 import '../ai_report.dart';
 import '../utils.dart';
@@ -145,8 +147,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
       return;
     }
     if (!await ensureAiConsent(context) || !mounted) return;
-    if (!store.useAiQuota(dailyLimit)) {
-      setState(() => _error = l.t('aiLimit', {'n': '$dailyLimit'}));
+    if (!await AiQuota.hasLeft(dailyLimit) || !mounted || !store.useAiQuota(dailyLimit)) {
+      if (mounted) setState(() => _error = l.t('aiLimit', {'n': '$dailyLimit'}));
       return;
     }
     final as = AssistantStore.instance;
@@ -171,6 +173,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       store.settings.languageCode,
       jobContext: job == null ? null : jobContextText(store, job),
       businessName: store.settings.businessName,
+      trade: tradeById(store.settings.trade)?.label(store.settings.languageCode),
     );
     final history = Conversation(id: convo.id, messages: convo.messages.sublist(0, convo.messages.length - 1));
     _sub = askAssistant(
@@ -205,6 +208,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         as.touch();
       },
       onDone: () {
+        if (answer.text.isNotEmpty) AiQuota.commit(); // sadece cevap geldiyse sayılır
         as.touch();
         if (mounted) setState(() => _busy = false);
       },
@@ -460,6 +464,9 @@ class _Bubble extends StatelessWidget {
                 ]),
               )
             else ...[
+              // Gaz/elektrik konusunda sabit güvenlik kartı (H-1)
+              if (!mine && !typing && text.isNotEmpty)
+                if (safetyKind(question, text) case final kind?) _SafetyCard(kind: kind),
               // Yapay zekânın fotoğrafta gösterdiği yerler
               if (marks.isNotEmpty && markPhoto != null && !typing)
                 Padding(
@@ -648,5 +655,35 @@ Future<void> _reportAnswer(BuildContext context, ChatMessage msg, String answer,
     if (context.mounted) showSnack(context, l.t('aiReportThanks'));
   } catch (e) {
     if (context.mounted) showSnack(context, '${l.t('aiReportFailed')} ($e)');
+  }
+}
+
+
+class _SafetyCard extends StatelessWidget {
+  final SafetyKind kind;
+  const _SafetyCard({required this.kind});
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final gas = kind == SafetyKind.gas;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.red.shade300),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(gas ? Icons.local_fire_department : Icons.bolt, color: Colors.red.shade700),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            gas ? l.t('safetyGas') : l.t('safetyElectric'),
+            style: TextStyle(color: Colors.red.shade900, fontSize: 13, height: 1.3),
+          ),
+        ),
+      ]),
+    );
   }
 }

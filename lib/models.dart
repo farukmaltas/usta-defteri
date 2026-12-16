@@ -271,6 +271,9 @@ class AppSettings {
   String aiQuotaDay; // yyyy-mm-dd
   int aiQuotaCount;
   bool aiConsent; // yapay zekâya veri gönderimi bilgilendirmesi onaylandı
+  String trade; // meslek (ilk kurulumda seçilir): electric, plumbing, boiler, hvac, paint, tile, carpentry, welding, auto, appliance, construction, other
+  bool onboarded; // ilk kurulum tamamlandı
+  bool crashReports; // çökme raporlarını gönder
   bool driveEnabled; // günlük otomatik Drive yedeği
   String driveLastBackup; // ISO tarih
   int driveLastSize;
@@ -298,6 +301,9 @@ class AppSettings {
     this.aiQuotaDay = '',
     this.aiQuotaCount = 0,
     this.aiConsent = false,
+    this.trade = '',
+    this.onboarded = false,
+    this.crashReports = true,
     this.driveEnabled = false,
     this.driveLastBackup = '',
     this.driveLastSize = 0,
@@ -326,6 +332,9 @@ class AppSettings {
         'aiQuotaDay': aiQuotaDay,
         'aiQuotaCount': aiQuotaCount,
         'aiConsent': aiConsent,
+        'trade': trade,
+        'onboarded': onboarded,
+        'crashReports': crashReports,
         'driveEnabled': driveEnabled,
         'driveLastBackup': driveLastBackup,
         'driveLastSize': driveLastSize,
@@ -354,6 +363,9 @@ class AppSettings {
         aiQuotaDay: j['aiQuotaDay'] as String? ?? '',
         aiQuotaCount: (j['aiQuotaCount'] as num?)?.toInt() ?? 0,
         aiConsent: j['aiConsent'] as bool? ?? false,
+        trade: j['trade'] as String? ?? '',
+        onboarded: j['onboarded'] as bool? ?? false,
+        crashReports: j['crashReports'] as bool? ?? true,
         driveEnabled: j['driveEnabled'] as bool? ?? false,
         driveLastBackup: j['driveLastBackup'] as String? ?? '',
         driveLastSize: (j['driveLastSize'] as num?)?.toInt() ?? 0,
