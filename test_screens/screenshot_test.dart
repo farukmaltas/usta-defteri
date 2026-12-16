@@ -138,7 +138,7 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 
 /// Görünmüyorsa önce ilk kaydırılabilir alanda aşağı kaydırıp sonra dokunur.
 Future<void> _scrollTap(WidgetTester tester, Finder f) async {
-  await tester.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+  await tester.scrollUntilVisible(f.first, 300, scrollable: find.byType(Scrollable).first);
   await tester.pumpAndSettle();
   await tester.tap(f.first);
   await tester.pumpAndSettle();
