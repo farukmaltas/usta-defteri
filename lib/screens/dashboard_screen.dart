@@ -435,13 +435,15 @@ void _showTools(BuildContext context) {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(l.t('tools'), style: Theme.of(ctx).textTheme.titleLarge),
           const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
+          GridView(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 124,
+            ),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.45,
             children: [
               for (final (icon, color, title, hint, onTap) in items)
                 Material(
@@ -458,7 +460,7 @@ void _showTools(BuildContext context) {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         IconBadge(icon, color),
                         const Spacer(),
-                        Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                         Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(ctx).textTheme.bodySmall),
                       ]),
                     ),

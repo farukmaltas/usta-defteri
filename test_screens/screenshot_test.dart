@@ -185,7 +185,8 @@ void main() {
 
   testWidgets('06 raporlar', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.byIcon(Icons.bar_chart));
+    await _tap(tester, find.text('Araçlar'));
+    await _tap(tester, find.text('Raporlar'));
     await _shot('06_raporlar');
   });
 
