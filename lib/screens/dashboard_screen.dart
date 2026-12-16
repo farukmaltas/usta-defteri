@@ -316,7 +316,7 @@ class _Header extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
-                  '${s.businessName.isEmpty ? l.t('appName') : s.businessName} · $date',
+                  date,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Color(0xFFC9D6EA), fontSize: 13),
@@ -354,7 +354,7 @@ class _Header extends StatelessWidget {
           const SizedBox(height: 16),
           Material(
             color: Theme.of(context).cardColor,
-            elevation: dark ? 0 : 3,
+            elevation: dark ? 0 : 2,
             shadowColor: Colors.black26,
             borderRadius: BorderRadius.circular(18),
             child: Padding(
