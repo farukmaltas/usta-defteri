@@ -40,6 +40,7 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
   late String _category;
   late DateTime _date;
   String? _jobId;
+  late double _vat;
 
   @override
   void initState() {
@@ -50,6 +51,7 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
     _category = e?.category ?? 'materials';
     _date = e?.date ?? DateTime.now();
     _jobId = e?.jobId ?? widget.jobId;
+    _vat = e?.vatRate ?? 20; // yeni giderlerde fiş/faturaların çoğu %20
   }
 
   @override
@@ -68,7 +70,8 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
       ..category = _category
       ..date = _date
       ..note = _note.text.trim()
-      ..jobId = _jobId;
+      ..jobId = _jobId
+      ..vatRate = _vat;
     store.saveExpense(e);
     Navigator.pop(context);
   }
@@ -108,6 +111,17 @@ class _ExpenseDialogState extends State<_ExpenseDialog> {
                         child: Row(children: [Icon(expenseIcon(c), size: 18), const SizedBox(width: 8), Text(expenseLabel(l, c))])))
                     .toList(),
                 onChanged: (v) => setState(() => _category = v ?? _category),
+              ),
+              const SizedBox(height: 12),
+              // Tutarın içindeki KDV: kâr ve KDV raporu için
+              DropdownButtonFormField<double>(
+                initialValue: [0.0, 1.0, 10.0, 20.0].contains(_vat) ? _vat : 0.0,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: l.t('expenseVat')),
+                items: [0.0, 1.0, 10.0, 20.0]
+                    .map((r) => DropdownMenuItem(value: r, child: Text(r == 0 ? l.t('expenseVatNone') : l.t('expenseVatIncl', {'r': r.round().toString()}))))
+                    .toList(),
+                onChanged: (v) => setState(() => _vat = v ?? _vat),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(

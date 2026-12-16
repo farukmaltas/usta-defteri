@@ -121,13 +121,14 @@ class _JobEditScreenState extends State<JobEditScreen> {
     setState(() => _date = DateTime(base.year, base.month, base.day, t.hour, t.minute));
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final store = context.read<AppStore>();
     final labor = parseAmount(_labor.text) ?? 0;
     final existing = _existing;
     store.learnMaterials(_materials);
     if (existing != null) {
+      final wasDone = existing.status == JobStatus.done;
       existing
         ..title = _title.text.trim()
         ..description = _desc.text.trim()
@@ -145,7 +146,11 @@ class _JobEditScreenState extends State<JobEditScreen> {
         ..invoiced = _invoiced
         ..invoiceNo = _invoiceNo.text.trim();
       store.updateJob(existing);
-      Navigator.pop(context);
+      // Tamamlandı yapıldıysa ve kalan varsa tahsilat penceresi (D-3)
+      if (!wasDone && existing.status == JobStatus.done && existing.balance > 0.009) {
+        await showAddPaymentDialog(context, existing, afterDone: true);
+      }
+      if (mounted) Navigator.pop(context);
     } else {
       final job = store.createJob(
         title: _title.text.trim(),

@@ -80,7 +80,7 @@ class Reminders {
       final upcoming = store.jobs
           .where((j) =>
               j.scheduledDate != null &&
-              j.status != JobStatus.done &&
+              j.isOpen &&
               j.scheduledDate!.isAfter(now) &&
               j.scheduledDate!.isBefore(now.add(const Duration(days: 30))))
           .toList()

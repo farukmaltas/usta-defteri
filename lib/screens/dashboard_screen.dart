@@ -36,7 +36,7 @@ class DashboardScreen extends StatelessWidget {
         if (a.isOverdue != b.isOverdue) return a.isOverdue ? -1 : 1;
         return b.balance.compareTo(a.balance);
       });
-    final today = store.jobsOnDay(DateTime.now());
+    final today = store.jobsOnDay(DateTime.now()).where((j) => j.status != JobStatus.cancelled).toList();
     final maint = store.maintenanceDueSoon();
 
     return Scaffold(
@@ -194,7 +194,7 @@ class DashboardScreen extends StatelessWidget {
             Expanded(child: StatCard(label: l.t('expenseMonth'), value: formatMoney(store.expenseThisMonth, s), icon: Icons.receipt_long, color: Colors.deepOrange.shade400,
                 gradient: AppColors.gIndigo,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen())))),
-            Expanded(child: StatCard(label: l.t('netMonth'), value: formatMoney(store.incomeThisMonth - store.expenseThisMonth, s), icon: Icons.account_balance, color: Colors.teal.shade400,
+            Expanded(child: StatCard(label: l.t('netMonth'), value: formatMoney(store.reportBetween(DateTime(DateTime.now().year, DateTime.now().month), DateTime(DateTime.now().year, DateTime.now().month + 1)).cashFlow, s), icon: Icons.account_balance, color: Colors.teal.shade400,
                 gradient: AppColors.gGreenGold,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportsScreen())))),
           ]),

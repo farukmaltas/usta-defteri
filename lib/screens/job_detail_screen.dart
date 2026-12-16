@@ -84,7 +84,7 @@ class JobDetailScreen extends StatelessWidget {
                 .map((st) => ChoiceChip(
                       label: Text(statusLabel(l, st)),
                       selected: job.status == st,
-                      onSelected: (_) => store.setStatus(job, st),
+                      onSelected: (_) => changeJobStatus(context, job, st),
                     ))
                 .toList(),
           ),
@@ -164,12 +164,29 @@ class JobDetailScreen extends StatelessWidget {
                   ...totalLines(job, l).map((e) => e.$3
                       ? Column(children: [const Divider(), _row(e.$1, formatMoney(e.$2, s), bold: true)])
                       : _row(e.$1, formatMoney(e.$2, s))),
-                  if (job.hasCostPrices)
-                    _row(l.t('materialProfit'), formatMoney(job.materialsTotal - job.materialCostTotal, s),
-                        color: AppColors.teal),
                   _row(l.t('paid'), formatMoney(job.paid, s), color: Colors.green.shade700),
-                  _row(l.t('balance'), formatMoney(job.balance, s),
-                      bold: true, color: job.balance > 0.009 ? Colors.red.shade700 : Colors.green.shade700),
+                  if (job.status == JobStatus.cancelled)
+                    _row(l.t('cancelledKept'), formatMoney(job.paid, s), bold: true, color: Colors.blueGrey)
+                  else if (job.overpaid)
+                    _row(l.t('overpaid'), formatMoney(-job.balance, s), bold: true, color: Colors.deepOrange)
+                  else
+                    _row(l.t('balance'), formatMoney(job.balance, s),
+                        bold: true, color: job.balance > 0.009 ? Colors.red.shade700 : Colors.green.shade700),
+                  if (job.overpaid)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(l.t('overpaidHint'), style: theme.textTheme.bodySmall?.copyWith(color: Colors.deepOrange)),
+                    ),
+                  // Tahmini kâr: maliyet bilgisi varsa (tek tanım, KDV hariç)
+                  if (job.hasCostPrices ||
+                      store.expensesForJob(job.id).isNotEmpty ||
+                      store.workEntriesForJob(job.id).any((w) => !w.isPayment)) ...[
+                    const Divider(),
+                    _row(l.t('revenueNet'), formatMoney(job.revenueNet, s)),
+                    _row(l.t('jobCostNet'), '− ${formatMoney(store.jobCost(job), s)}'),
+                    _row(l.t('profitNet'), formatMoney(store.jobProfit(job), s),
+                        bold: true, color: store.jobProfit(job) >= 0 ? AppColors.teal : Colors.red.shade400),
+                  ],
                 ],
               ),
             ),
@@ -310,11 +327,19 @@ class JobDetailScreen extends StatelessWidget {
           // ---- Ödemeler ----
           SectionTitle(
             l.t('payments'),
-            trailing: TextButton.icon(
-              onPressed: () => _addPayment(context, job),
-              icon: const Icon(Icons.add_card),
-              label: Text(l.t('addPayment')),
-            ),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (job.paid > 0.009)
+                TextButton.icon(
+                  onPressed: () => showAddPaymentDialog(context, job, refund: true),
+                  icon: const Icon(Icons.undo),
+                  label: Text(l.t('addRefund')),
+                ),
+              TextButton.icon(
+                onPressed: () => showAddPaymentDialog(context, job),
+                icon: const Icon(Icons.add_card),
+                label: Text(l.t('addPayment')),
+              ),
+            ]),
           ),
           if (job.payments.isEmpty)
             Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(l.t('noPayments')))
@@ -322,8 +347,9 @@ class JobDetailScreen extends StatelessWidget {
             ...job.payments.map((p) => Card(
                   child: ListTile(
                     dense: true,
-                    leading: const Icon(Icons.payments_outlined),
-                    title: Text(formatMoney(p.amount, s)),
+                    leading: Icon(p.amount < 0 ? Icons.undo : Icons.payments_outlined,
+                        color: p.amount < 0 ? Colors.deepOrange : null),
+                    title: Text(p.amount < 0 ? '${l.t('refund')}: ${formatMoney(-p.amount, s)}' : formatMoney(p.amount, s)),
                     subtitle: Text([formatDate(p.date, s.languageCode), l.t('pm_${p.method}'), if (p.note.isNotEmpty) p.note].join(' • ')),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
@@ -344,19 +370,6 @@ class JobDetailScreen extends StatelessWidget {
             ),
           ),
           ...store.expensesForJob(job.id).map((e) => Card(child: ExpenseTile(expense: e, showJob: false))),
-          if (store.expensesForJob(job.id).isNotEmpty)
-            Card(
-              child: ListTile(
-                title: Text(l.t('jobProfit')),
-                trailing: Text(
-                  formatMoney(job.total - store.jobCost(job), s),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: job.total - store.jobCost(job) >= 0 ? Colors.green.shade600 : Colors.red.shade400,
-                  ),
-                ),
-              ),
-            ),
           // ---- Çalışanlar ----
           if (store.workers.isNotEmpty) ...[
             SectionTitle(
@@ -402,23 +415,52 @@ class JobDetailScreen extends StatelessWidget {
 
   Future<void> _editPayment(BuildContext context, Job job, Payment p) async {
     final store = context.read<AppStore>();
+    final refund = p.amount < 0;
     final result = await showDialog<(double, String, String)>(
       context: context,
-      builder: (_) => _PaymentDialog(initial: p.amount, note: p.note, method: p.method, editing: true),
+      builder: (_) => _PaymentDialog(initial: p.amount.abs(), note: p.note, method: p.method, editing: true, refund: refund),
     );
     if (result == null) return;
-    store.updatePayment(job, p, amount: result.$1, note: result.$2, method: result.$3);
+    store.updatePayment(job, p, amount: refund ? -result.$1 : result.$1, note: result.$2, method: result.$3);
   }
 
-  Future<void> _addPayment(BuildContext context, Job job) async {
-    final store = context.read<AppStore>();
-    final result = await showDialog<(double, String, String)>(
-      context: context,
-      builder: (_) => _PaymentDialog(initial: job.balance > 0 ? job.balance : 0),
-    );
-    if (result == null) return;
-    store.addPayment(job, result.$1, note: result.$2, method: result.$3);
+}
+
+/// Durum değişikliği. "Tamamlandı" yapılınca ve kalan borç varsa tahsilat penceresi açılır (D-3).
+Future<void> changeJobStatus(BuildContext context, Job job, JobStatus st) async {
+  final store = context.read<AppStore>();
+  final old = job.status;
+  store.setStatus(job, st);
+  if (st == JobStatus.done && old != JobStatus.done && job.balance > 0.009 && context.mounted) {
+    await showAddPaymentDialog(context, job, afterDone: true);
   }
+}
+
+/// Ödeme veya iade ekleme. Kalandan fazla ödeme girilirse sorar (G-6).
+Future<void> showAddPaymentDialog(BuildContext context, Job job, {bool refund = false, bool afterDone = false}) async {
+  final store = context.read<AppStore>();
+  final l = context.l;
+  final s = store.settings;
+  final initial = refund ? job.paid : (job.balance > 0 ? job.balance : 0.0);
+  final result = await showDialog<(double, String, String)>(
+    context: context,
+    builder: (_) => _PaymentDialog(initial: initial, refund: refund, afterDone: afterDone),
+  );
+  if (result == null || !context.mounted) return;
+  var amount = result.$1;
+  if (refund) {
+    amount = -amount;
+  } else if (amount > job.balance + 0.009 && job.status != JobStatus.cancelled) {
+    final over = amount - (job.balance > 0 ? job.balance : 0);
+    final ok = await confirmDialog(context, l.t('overpayConfirm', {'over': formatMoney(over, s)}));
+    if (!ok) return;
+  }
+  // Aynı gün aynı tutar ikinci kez girilirse sor (çift kayıt önlemi)
+  final now = DateTime.now();
+  final dup = job.payments.any((p) =>
+      (p.amount - amount).abs() < 0.009 && p.date.year == now.year && p.date.month == now.month && p.date.day == now.day);
+  if (dup && context.mounted && !await confirmDialog(context, l.t('duplicatePayment'))) return;
+  store.addPayment(job, amount, note: result.$2, method: result.$3);
 }
 
 class _PaymentDialog extends StatefulWidget {
@@ -426,7 +468,10 @@ class _PaymentDialog extends StatefulWidget {
   final String note;
   final String method;
   final bool editing;
-  const _PaymentDialog({required this.initial, this.note = '', this.method = 'cash', this.editing = false});
+  final bool refund;
+  final bool afterDone;
+  const _PaymentDialog(
+      {required this.initial, this.note = '', this.method = 'cash', this.editing = false, this.refund = false, this.afterDone = false});
 
   @override
   State<_PaymentDialog> createState() => _PaymentDialogState();
@@ -458,7 +503,12 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     final l = context.l;
     final symbol = context.read<AppStore>().settings.currencySymbol;
     return AlertDialog(
-      title: Text(widget.editing ? l.t('editPayment') : l.t('addPayment')),
+      icon: widget.afterDone ? const Icon(Icons.task_alt, color: Colors.green, size: 36) : null,
+      title: Text(widget.afterDone
+          ? l.t('doneCollect')
+          : widget.refund
+              ? l.t('addRefund')
+              : (widget.editing ? l.t('editPayment') : l.t('addPayment'))),
       content: Form(
         key: _form,
         child: Column(
@@ -493,7 +543,10 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         ),
       ),
       actions: [
-        TextButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close), label: Text(l.t('cancel'))),
+        TextButton.icon(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+            label: Text(widget.afterDone ? l.t('later') : l.t('cancel'))),
         FilledButton.icon(
           onPressed: () {
             if (!_form.currentState!.validate()) return;

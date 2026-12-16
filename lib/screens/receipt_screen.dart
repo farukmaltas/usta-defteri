@@ -108,6 +108,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         amount: total,
         note: _vendor.text.trim(),
         jobId: _jobId,
+        vatRate: 20, // toptancı fişlerinde KDV genellikle %20 ve fiyata dahil
       ));
     }
     if (_updateCatalog) store.learnPurchases([for (final i in items) (i.name.trim(), i.unitPrice)]);

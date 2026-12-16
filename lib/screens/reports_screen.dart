@@ -39,9 +39,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final l = context.l;
     final theme = Theme.of(context);
     final (from, to) = periodRange(_period);
-    final income = store.incomeBetween(from, to);
-    final expense = store.expenseTotalBetween(from, to);
-    final net = income - expense;
+    final r = store.reportBetween(from, to);
+    final expense = r.expenses;
     final byCat = store.expenseByCategory(from, to).entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final top = store.topCustomers(from, to);
     final labels = {
@@ -56,7 +55,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final months = List.generate(6, (i) => DateTime(now.year, now.month - 5 + i));
     final series = months.map((m) {
       final (a, b) = monthRange(m);
-      return (m, store.incomeBetween(a, b), store.expenseTotalBetween(a, b));
+      final mr = store.reportBetween(a, b);
+      return (m, mr.collected, mr.outflow);
     }).toList();
     final maxV = series.fold<double>(1, (mx, e) => max(mx, max(e.$2, e.$3)));
     final incomeColor = Colors.green.shade600;
@@ -88,16 +88,44 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 .toList(),
           ),
           const SizedBox(height: 8),
+          // ---- Nakit: kasaya giren ve çıkan ----
           Row(children: [
-            Expanded(child: StatCard(label: l.t('income'), value: formatMoney(income, s), icon: Icons.trending_up, color: incomeColor, gradient: AppColors.gGreen)),
-            Expanded(child: StatCard(label: l.t('expense'), value: formatMoney(expense, s), icon: Icons.trending_down, color: expenseColor, gradient: AppColors.gPurplePink)),
+            Expanded(child: StatCard(label: l.t('collected'), value: formatMoney(r.collected, s), icon: Icons.trending_up, color: incomeColor, gradient: AppColors.gGreen)),
+            Expanded(child: StatCard(label: l.t('outflow'), value: formatMoney(r.outflow, s), icon: Icons.trending_down, color: expenseColor, gradient: AppColors.gPurplePink)),
           ]),
           StatCard(
-            label: l.t('netProfit'),
-            value: formatMoney(net, s),
-            icon: Icons.account_balance,
-            color: net >= 0 ? incomeColor : expenseColor,
+            label: l.t('cashFlow'),
+            value: formatMoney(r.cashFlow, s),
+            icon: Icons.account_balance_wallet_outlined,
+            color: r.cashFlow >= 0 ? incomeColor : expenseColor,
             gradient: AppColors.gBlue,
+          ),
+          // ---- Kâr ve KDV (KDV hariç, tamamlanan işlere göre) ----
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Expanded(child: Text(l.t('profitNet'), style: theme.textTheme.titleMedium)),
+                    Text(formatMoney(r.profit, s),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold, color: r.profit >= 0 ? AppColors.teal : expenseColor)),
+                  ]),
+                  Text(l.t('profitNetHint', {'n': '${r.doneJobs}'}), style: theme.textTheme.bodySmall),
+                  const Divider(height: 20),
+                  _line(l.t('revenueNetPeriod'), formatMoney(r.revenueNet, s)),
+                  _line(l.t('workerPaidPeriod'), formatMoney(r.workerPaid, s)),
+                  const Divider(height: 20),
+                  _line(l.t('vatCollected'), formatMoney(r.vatCollected, s)),
+                  _line(l.t('vatPaid'), formatMoney(r.vatPaid, s)),
+                  _line(l.t('vatDue'), formatMoney(r.vatDue, s), bold: true),
+                  const SizedBox(height: 4),
+                  Text(l.t('vatHint'), style: theme.textTheme.bodySmall),
+                ],
+              ),
+            ),
           ),
           SectionTitle(l.t('last6Months')),
           Card(
@@ -140,11 +168,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     children: [
                       Icon(Icons.square, size: 12, color: incomeColor),
                       const SizedBox(width: 4),
-                      Text(l.t('income'), style: theme.textTheme.bodySmall),
+                      Text(l.t('collected'), style: theme.textTheme.bodySmall),
                       const SizedBox(width: 16),
                       Icon(Icons.square, size: 12, color: expenseColor),
                       const SizedBox(width: 4),
-                      Text(l.t('expense'), style: theme.textTheme.bodySmall),
+                      Text(l.t('outflow'), style: theme.textTheme.bodySmall),
                     ],
                   ),
                 ],
@@ -205,3 +233,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 }
+
+
+Widget _line(String label, String value, {bool bold = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Expanded(child: Text(label)),
+        Text(value, style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.w500)),
+      ]),
+    );

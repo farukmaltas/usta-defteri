@@ -18,8 +18,39 @@ Future<bool> deleteJobWithUndo(BuildContext context, Job job) async {
   final l = context.l;
   final store = context.read<AppStore>();
   final messenger = ScaffoldMessenger.of(context);
-  final ok = await confirmDialog(context, l.t('confirmDeleteJobNamed', {'title': job.title}));
-  if (!ok) return false;
+  if (job.payments.isNotEmpty) {
+    // Ödemesi olan iş silinirse geçmiş ayların tahsilatı da değişir: iptal etmeyi öner
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.deepOrange, size: 36),
+        title: Text(l.t('deletePaidJobTitle')),
+        content: Text(l.t('deletePaidJobBody', {'amount': formatMoney(job.paid, store.settings)})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.t('cancel'))),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.red),
+            onPressed: () => Navigator.pop(ctx, 'delete'),
+            child: Text(l.t('deleteAnyway')),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
+            icon: const Icon(Icons.block),
+            label: Text(l.t('cancelJobInstead')),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return false;
+    if (choice == 'cancel') {
+      store.setStatus(job, JobStatus.cancelled);
+      messenger.showSnackBar(SnackBar(content: Text(l.t('jobCancelledSnack'))));
+      return false; // iş listede kalır
+    }
+  } else {
+    final ok = await confirmDialog(context, l.t('confirmDeleteJobNamed', {'title': job.title}));
+    if (!ok) return false;
+  }
   final info = store.deleteJob(job);
   messenger
     ..hideCurrentSnackBar()
@@ -65,6 +96,11 @@ Future<bool> deleteCustomerWithUndo(BuildContext context, Customer c) async {
       ),
     );
     if (withJobs == null) return false;
+    // Ödemesi olan işler silinirse geçmiş raporlar değişir: bir kez daha sor
+    final paid = store.jobsForCustomer(c.id).where((j) => j.payments.isNotEmpty).length;
+    if (withJobs && paid > 0 && context.mounted) {
+      if (!await confirmDialog(context, l.t('deleteCustomerPaidJobs', {'n': '$paid'}))) return false;
+    }
   }
   final info = store.deleteCustomer(c, withJobs: withJobs);
   messenger
@@ -131,8 +167,8 @@ Future<void> showJobActions(BuildContext context, Job job) async {
                         label: Text(statusLabel(l, st)),
                         selected: job.status == st,
                         onSelected: (_) {
-                          store.setStatus(job, st);
                           Navigator.pop(ctx);
+                          changeJobStatus(context, job, st);
                         },
                       ))
                   .toList(),

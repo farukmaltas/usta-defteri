@@ -8,13 +8,19 @@ import 'utils.dart';
 String statusLabel(L10n l, JobStatus s) => switch (s) {
       JobStatus.quote => l.t('statusQuote'),
       JobStatus.inProgress => l.t('statusInProgress'),
+      JobStatus.waiting => l.t('statusWaiting'),
+      JobStatus.postponed => l.t('statusPostponed'),
       JobStatus.done => l.t('statusDone'),
+      JobStatus.cancelled => l.t('statusCancelled'),
     };
 
 Color statusColor(JobStatus s) => switch (s) {
       JobStatus.quote => Colors.orange.shade700,
       JobStatus.inProgress => Colors.blue.shade700,
+      JobStatus.waiting => Colors.purple.shade400,
+      JobStatus.postponed => Colors.blueGrey.shade500,
       JobStatus.done => Colors.green.shade700,
+      JobStatus.cancelled => Colors.red.shade400,
     };
 
 class StatusChip extends StatelessWidget {

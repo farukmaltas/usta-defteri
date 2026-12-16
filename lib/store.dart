@@ -408,10 +408,70 @@ class AppStore extends ChangeNotifier {
 
   List<Expense> expensesForJob(String jobId) => expenses.where((e) => e.jobId == jobId).toList();
 
-  /// İşe bağlı giderler + o işe yazılan çalışan yevmiyeleri.
-  double jobCost(Job job) =>
-      expensesForJob(job.id).fold(0.0, (s, e) => s + e.amount) +
-      workerEntries.where((w) => !w.isPayment && w.jobId == job.id).fold(0.0, (s, w) => s + w.amount);
+  // ---------- Finans (tek tanım: her ekranda aynı formül) ----------
+  //
+  // Tahsilat      : dönemde kasaya giren para (iadeler eksi olarak düşer)
+  // Nakit akışı   : tahsilat − giderler − çalışanlara yapılan ödemeler
+  // Tahmini kâr   : KDV hariç; tamamlanan işlerin cirosu − o işlerin maliyeti − işe bağlı olmayan giderler
+  // İş maliyeti   : malzeme alış fiyatları + işe bağlı giderler + işe yazılan yevmiyeler (hepsi KDV hariç).
+  //                 Malzemelere alış fiyatı girildiyse, işe bağlı "Malzeme" kategorisindeki fişler
+  //                 aynı malzemeyi ikinci kez saymamak için maliyete eklenmez.
+
+  /// İşin KDV hariç maliyeti.
+  double jobCost(Job job) {
+    var cost = job.materialCostTotal;
+    for (final e in expenses) {
+      if (e.jobId != job.id) continue;
+      if (e.category == 'materials' && job.hasCostPrices) continue;
+      cost += e.net;
+    }
+    for (final w in workerEntries) {
+      if (!w.isPayment && w.jobId == job.id) cost += w.amount;
+    }
+    return cost;
+  }
+
+  /// İşin KDV hariç tahmini kârı.
+  double jobProfit(Job job) => job.revenueNet - jobCost(job);
+
+  /// Ödemenin içindeki KDV payı (işin KDV oranına göre).
+  static double vatShare(Job j, double amount) => j.total <= 0 ? 0 : amount * j.vatAmount / j.total;
+
+  PeriodReport reportBetween(DateTime from, DateTime to) {
+    final r = PeriodReport();
+    final jobIds = {for (final j in jobs) j.id: j};
+    for (final j in jobs) {
+      for (final p in j.payments) {
+        if (!_inRange(p.date, from, to)) continue;
+        r.collected += p.amount;
+        r.vatCollected += vatShare(j, p.amount);
+        if (j.status == JobStatus.cancelled) r.profit += p.amount - vatShare(j, p.amount); // tutulan kapora
+      }
+      if (j.status == JobStatus.done && _inRange(j.doneAt, from, to)) {
+        r.doneJobs++;
+        r.revenueNet += j.revenueNet;
+        r.profit += jobProfit(j);
+      }
+    }
+    for (final e in expenses) {
+      if (!_inRange(e.date, from, to)) continue;
+      r.expenses += e.amount;
+      r.vatPaid += e.vat;
+      final j = e.jobId == null ? null : jobIds[e.jobId];
+      // İşe bağlı değilse (ya da iş iptal/silinmişse) genel gider olarak kârdan düşer
+      if (j == null || j.status == JobStatus.cancelled) r.profit -= e.net;
+    }
+    for (final w in workerEntries) {
+      if (!_inRange(w.date, from, to)) continue;
+      if (w.isPayment) {
+        r.workerPaid += w.amount;
+      } else {
+        final j = w.jobId == null ? null : jobIds[w.jobId];
+        if (j == null || j.status == JobStatus.cancelled) r.profit -= w.amount;
+      }
+    }
+    return r;
+  }
 
   /// Fişten okunan alış fiyatlarını kataloğa işler (yoksa ekler).
   void learnPurchases(List<(String, double)> items) {
@@ -829,15 +889,29 @@ class AppStore extends ChangeNotifier {
       vatRate: vatRate ?? settings.defaultVatRate,
       vatIncluded: vatIncluded ?? settings.defaultVatIncluded,
     );
+    _stampDone(job);
     jobs.insert(0, job);
     _changed();
     return job;
   }
 
-  void updateJob(Job job) => _changed();
+  /// "Tamamlandı" yapılınca tarih damgası; geri alınırsa silinir.
+  void _stampDone(Job j) {
+    if (j.status == JobStatus.done) {
+      j.completedAt ??= DateTime.now();
+    } else {
+      j.completedAt = null;
+    }
+  }
+
+  void updateJob(Job job) {
+    _stampDone(job);
+    _changed();
+  }
 
   void setStatus(Job job, JobStatus status) {
     job.status = status;
+    _stampDone(job);
     _changed();
   }
 
@@ -993,4 +1067,21 @@ class AppStore extends ChangeNotifier {
 
   // ---------- Ayarlar ----------
   void saveSettings() => _changed();
+}
+
+
+/// Dönem raporu. Tutarlar para birimi cinsinden.
+class PeriodReport {
+  double collected = 0; // tahsilat (iadeler düşülmüş)
+  double expenses = 0; // giderler (KDV dahil, ödenen)
+  double workerPaid = 0; // çalışanlara ödenen
+  double vatCollected = 0; // tahsilatın içindeki KDV
+  double vatPaid = 0; // giderlerin içindeki KDV
+  double revenueNet = 0; // tamamlanan işlerin KDV hariç cirosu
+  double profit = 0; // tahmini kâr (KDV hariç)
+  int doneJobs = 0;
+
+  double get outflow => expenses + workerPaid;
+  double get cashFlow => collected - outflow;
+  double get vatDue => vatCollected - vatPaid;
 }

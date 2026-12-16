@@ -11,7 +11,7 @@ import 'job_detail_screen.dart';
 import 'job_edit_screen.dart';
 import '../manage_actions.dart';
 
-enum JobFilter { all, quote, inProgress, done, unpaid }
+enum JobFilter { all, quote, inProgress, waiting, done, unpaid, cancelled }
 
 Future<void> openNewJob(BuildContext context, {String? customerId, DateTime? date, String? title}) async {
   final store = context.read<AppStore>();
@@ -38,11 +38,13 @@ class _JobsScreenState extends State<JobsScreen> {
 
   bool _match(Job j, AppStore store) {
     final ok = switch (_filter) {
-      JobFilter.all => true,
+      JobFilter.all => j.status != JobStatus.cancelled, // iptaller kendi sekmesinde
       JobFilter.quote => j.status == JobStatus.quote,
       JobFilter.inProgress => j.status == JobStatus.inProgress,
+      JobFilter.waiting => j.status == JobStatus.waiting || j.status == JobStatus.postponed,
       JobFilter.done => j.status == JobStatus.done,
       JobFilter.unpaid => j.hasDebt,
+      JobFilter.cancelled => j.status == JobStatus.cancelled,
     };
     if (!ok) return false;
     if (_query.isEmpty) return true;
@@ -59,8 +61,10 @@ class _JobsScreenState extends State<JobsScreen> {
       JobFilter.all: l.t('filterAll'),
       JobFilter.quote: l.t('statusQuote'),
       JobFilter.inProgress: l.t('statusInProgress'),
+      JobFilter.waiting: l.t('filterWaiting'),
       JobFilter.done: l.t('statusDone'),
       JobFilter.unpaid: l.t('filterUnpaid'),
+      JobFilter.cancelled: l.t('statusCancelled'),
     };
 
     return Scaffold(

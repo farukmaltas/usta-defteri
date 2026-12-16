@@ -88,7 +88,7 @@ List<Insight> monthlyInsights(AppStore store, DateTime month) {
   }
 
   // Gider oranı
-  final expense = store.expenseTotalBetween(from, to);
+  final expense = store.reportBetween(from, to).outflow; // personel ödemeleri dahil
   if (income > 0 && expense > 0) {
     final ratio = (expense / income * 100).round();
     out.add(Insight(Icons.pie_chart_outline, ratio > 60 ? AppColors.red : AppColors.blue,

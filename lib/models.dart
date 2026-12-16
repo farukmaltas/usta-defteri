@@ -1,4 +1,5 @@
-enum JobStatus { quote, inProgress, done }
+/// İş durumları. Yeni durumlar sona değil araya eklendi; kayıtlarda adla tutulduğu için eski veriler bozulmaz.
+enum JobStatus { quote, inProgress, waiting, postponed, done, cancelled }
 
 JobStatus jobStatusFromName(String? name) => JobStatus.values.firstWhere(
       (e) => e.name == name,
@@ -120,6 +121,7 @@ class Job {
   String? signature; // müşteri imzası (photos/ içinde png)
   bool invoiced;
   String invoiceNo;
+  DateTime? completedAt; // "Tamamlandı" yapıldığı an (kâr raporu bu tarihe göre)
 
   Job({
     required this.id,
@@ -146,6 +148,7 @@ class Job {
     this.signature,
     this.invoiced = false,
     this.invoiceNo = '',
+    this.completedAt,
   })  : materials = materials ?? [],
         payments = payments ?? [],
         beforePhotos = beforePhotos ?? [],
@@ -167,7 +170,14 @@ class Job {
   double get total => vatIncluded || vatRate <= 0 ? afterDiscount : afterDiscount + vatAmount;
   double get paid => payments.fold(0.0, (s, p) => s + p.amount);
   double get balance => total - paid;
-  bool get hasDebt => status != JobStatus.quote && balance > 0.009;
+  bool get hasDebt => status != JobStatus.quote && status != JobStatus.cancelled && balance > 0.009;
+  /// Müşteri fazla ödemiş (iptal edilen işte alınan kapora hariç).
+  bool get overpaid => status != JobStatus.cancelled && balance < -0.009;
+  bool get isOpen => status != JobStatus.done && status != JobStatus.cancelled;
+  /// Kâr raporunda işin sayıldığı tarih.
+  DateTime get doneAt => completedAt ?? scheduledDate ?? createdAt;
+  /// KDV hariç iş tutarı (ciro).
+  double get revenueNet => total - vatAmount;
   bool get isOverdue => hasDebt && dueDate != null && dueDate!.isBefore(DateTime.now());
   double get materialCostTotal => materials.fold(0.0, (s, m) => s + m.costTotal);
   bool get hasCostPrices => materials.any((m) => m.costPrice > 0);
@@ -185,6 +195,7 @@ class Job {
         'description': description,
         'address': address,
         'status': status.name,
+        if (completedAt != null) 'completedAt': completedAt!.toIso8601String(),
         'createdAt': createdAt.toIso8601String(),
         'scheduledDate': scheduledDate?.toIso8601String(),
         'laborCost': laborCost,
@@ -212,6 +223,7 @@ class Job {
         description: j['description'] as String? ?? '',
         address: j['address'] as String? ?? '',
         status: jobStatusFromName(j['status'] as String?),
+        completedAt: DateTime.tryParse(j['completedAt'] as String? ?? ''),
         createdAt: DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
         scheduledDate: j['scheduledDate'] == null ? null : DateTime.tryParse(j['scheduledDate'] as String),
         laborCost: _toDouble(j['laborCost']),
@@ -379,6 +391,7 @@ class Expense {
   double amount;
   String note;
   String? jobId;
+  double vatRate; // tutarın içindeki KDV oranı (%); eski kayıtlarda 0 = bilinmiyor
 
   Expense({
     required this.id,
@@ -387,7 +400,12 @@ class Expense {
     this.category = 'other',
     this.note = '',
     this.jobId,
+    this.vatRate = 0,
   });
+
+  /// KDV hariç tutar.
+  double get net => vatRate <= 0 ? amount : amount / (1 + vatRate / 100);
+  double get vat => amount - net;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -396,6 +414,7 @@ class Expense {
         'amount': amount,
         'note': note,
         'jobId': jobId,
+        if (vatRate > 0) 'vatRate': vatRate,
       };
 
   factory Expense.fromJson(Map<String, dynamic> j) => Expense(
@@ -405,6 +424,7 @@ class Expense {
         amount: _toDouble(j['amount']),
         note: j['note'] as String? ?? '',
         jobId: j['jobId'] as String?,
+        vatRate: _toDouble(j['vatRate']),
       );
 }
 

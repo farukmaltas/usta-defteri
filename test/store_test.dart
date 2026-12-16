@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:usta_defteri/models.dart';
 import 'package:usta_defteri/store.dart';
 
 Map<String, dynamic> _backup(List<Map<String, dynamic>> jobs, {Map<String, dynamic>? settings}) => {
@@ -100,5 +101,48 @@ void main() {
     expect((m['payments'] as List).map((p) => (p as Map)['id']), ['pA', 'pB']);
     expect(m['title'], 'Kombi');
     expect(m['beforePhotos'], ['a.jpg', 'b.jpg']);
+  });
+
+  test('finans: KDV kârdan ayrılır, personel ödemesi nakitten düşer, alış fiyatı maliyete girer', () {
+    final now = DateTime.now();
+    final from = DateTime(now.year, now.month);
+    final to = DateTime(now.year, now.month + 1);
+    // 10.000 + %20 KDV = 12.000, tamamı tahsil edildi, iş tamamlandı
+    final j = store.createJob(title: 'Banyo', laborCost: 10000, vatRate: 20, vatIncluded: false);
+    store.setStatus(j, JobStatus.done);
+    store.addPayment(j, 12000);
+    // İşe bağlı malzeme fişi 4.000 (içinde %20 KDV)
+    store.saveExpense(Expense(id: 'e1', date: now, amount: 4000, category: 'materials', jobId: j.id, vatRate: 20));
+    // Çalışana 7.500 ödeme
+    store.workerEntries.add(WorkerEntry(id: 'w1', workerId: 'x', date: now, amount: 7500, isPayment: true));
+    final r = store.reportBetween(from, to);
+    expect(r.collected, 12000);
+    expect(r.outflow, 11500);
+    expect(r.cashFlow, 500);
+    expect(r.vatCollected, closeTo(2000, 0.01));
+    expect(r.vatPaid, closeTo(666.67, 0.01));
+    expect(r.profit, closeTo(10000 - 3333.33, 0.01));
+    expect(j.completedAt, isNotNull);
+  });
+
+  test('finans: malzemeye alış fiyatı girildiyse işe bağlı malzeme fişi iki kez sayılmaz', () {
+    final j = store.createJob(
+        title: 'Kombi', materials: [MaterialItem(name: 'Vana', qty: 2, unitPrice: 500, costPrice: 300)], vatRate: 0);
+    store.saveExpense(Expense(id: 'e2', date: DateTime.now(), amount: 600, category: 'materials', jobId: j.id));
+    expect(store.jobCost(j), 600);
+    expect(store.jobProfit(j), 400);
+  });
+
+  test('iade ve fazla ödeme', () {
+    final j = store.createJob(title: 'Klima', laborCost: 1000, vatRate: 0);
+    store.setStatus(j, JobStatus.done);
+    store.addPayment(j, 1200);
+    expect(j.overpaid, isTrue);
+    store.addPayment(j, -200);
+    expect(j.overpaid, isFalse);
+    expect(j.balance, 0);
+    store.setStatus(j, JobStatus.cancelled);
+    expect(j.hasDebt, isFalse);
+    expect(j.completedAt, isNull);
   });
 }
