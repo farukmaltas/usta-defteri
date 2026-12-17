@@ -26,7 +26,8 @@ Future<void> openNewJob(BuildContext context, {String? customerId, DateTime? dat
 class JobsScreen extends StatefulWidget {
   final JobFilter initialFilter;
   final String? title;
-  const JobsScreen({super.key, this.initialFilter = JobFilter.all, this.title});
+  final PreferredSizeWidget? modeBar;
+  const JobsScreen({super.key, this.initialFilter = JobFilter.all, this.title, this.modeBar});
 
   @override
   State<JobsScreen> createState() => _JobsScreenState();
@@ -68,7 +69,7 @@ class _JobsScreenState extends State<JobsScreen> {
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title ?? l.t('navJobs'))),
+      appBar: AppBar(title: Text(widget.title ?? l.t('navJobs')), bottom: widget.modeBar),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openNewJob(context),
         icon: const Icon(Icons.add_task),

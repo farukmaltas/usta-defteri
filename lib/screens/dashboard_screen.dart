@@ -16,7 +16,7 @@ import 'jobs_screen.dart';
 import 'payments_screen.dart';
 import 'expenses_screen.dart';
 import 'reports_screen.dart';
-import 'quick_job.dart';
+import 'settings_screen.dart';
 import 'agenda_screen.dart';
 import 'assistant_screen.dart';
 import 'voice_job.dart';
@@ -53,14 +53,6 @@ class DashboardScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'quick',
-          backgroundColor: AppColors.amber,
-          foregroundColor: AppColors.navy,
-          onPressed: () => showQuickJob(context),
-          icon: const Icon(Icons.bolt),
-          label: Text(l.t('quickJob')),
-        ),
         body: ListView(
           padding: EdgeInsets.zero,
           children: [
@@ -174,7 +166,7 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 const SizedBox(height: 16),
                 const CyberCredit(),
-                const SizedBox(height: 72),
+                const SizedBox(height: 24),
               ]),
             ),
           ],
@@ -349,6 +341,19 @@ class _Header extends StatelessWidget {
               onPressed: () => _showTools(context),
               icon: const Icon(Icons.apps, size: 20),
               label: Text(l.t('tools')),
+            ),
+            const SizedBox(width: 6),
+            // Ayarlar alt menüden buraya taşındı
+            IconButton(
+              tooltip: l.t('navSettings'),
+              style: IconButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: Colors.white.withValues(alpha: 0.12),
+                fixedSize: const Size(44, 44),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              icon: const Icon(Icons.settings_outlined, size: 20),
             ),
           ]),
           const SizedBox(height: 16),

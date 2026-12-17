@@ -6,11 +6,11 @@ import '../notifications.dart';
 import '../drive_backup.dart';
 import 'onboarding_screen.dart';
 import '../store.dart';
-import 'agenda_screen.dart';
+import 'add_sheet.dart';
 import 'customers_screen.dart';
 import 'dashboard_screen.dart';
-import 'jobs_screen.dart';
-import 'settings_screen.dart';
+import 'money_screen.dart';
+import '../widgets.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -58,18 +58,33 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     context.watch<AppStore>(); // dil değişince etiketler yenilensin
     final l = context.l;
-    const pages = [DashboardScreen(), AgendaScreen(), JobsScreen(), CustomersScreen(), SettingsScreen()];
+    // 0 Bugün · 1 İşler (Liste/Ajanda) · 2 "+" (sekme değil, ekleme menüsü) · 3 Müşteriler · 4 Para
+    const pages = <int, Widget>{0: DashboardScreen(), 1: JobsTab(), 3: CustomersScreen(), 4: MoneyScreen()};
     return Scaffold(
       body: pages[_index],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) {
+          if (i == 2) {
+            showAddSheet(context);
+          } else {
+            setState(() => _index = i);
+          }
+        },
         destinations: [
-          NavigationDestination(icon: const Icon(Icons.dashboard_outlined), selectedIcon: const Icon(Icons.dashboard), label: l.t('navDashboard')),
-          NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), selectedIcon: const Icon(Icons.calendar_month), label: l.t('navAgenda')),
+          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: l.t('navToday')),
           NavigationDestination(icon: const Icon(Icons.handyman_outlined), selectedIcon: const Icon(Icons.handyman), label: l.t('navJobs')),
+          NavigationDestination(
+            icon: Container(
+              width: 52,
+              height: 40,
+              decoration: BoxDecoration(color: AppColors.amber, borderRadius: BorderRadius.circular(14)),
+              child: const Icon(Icons.add, color: AppColors.navy, size: 28),
+            ),
+            label: l.t('navAdd'),
+          ),
           NavigationDestination(icon: const Icon(Icons.people_outline), selectedIcon: const Icon(Icons.people), label: l.t('navCustomers')),
-          NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: l.t('navSettings')),
+          NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: l.t('navMoney')),
         ],
       ),
     );

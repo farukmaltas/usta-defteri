@@ -16,6 +16,9 @@ class AppStore extends ChangeNotifier {
   static const int freeMonthlyJobLimit = 10;
   /// Tanıtım kampanyası: ilk kullanımdan itibaren bu kadar gün tüm Pro özellikleri ücretsiz.
   static const int trialDays = 14;
+
+  /// Tam sürüm derlemesi (--dart-define=FULL_EDITION=true): tüm Pro özellikleri süresiz açık.
+  static const bool fullEdition = bool.fromEnvironment('FULL_EDITION');
   static const String _fileName = 'usta_data.json';
 
   final List<Customer> customers = [];
@@ -95,10 +98,10 @@ class AppStore extends ChangeNotifier {
     return (left.inHours / 24).ceil();
   }
 
-  bool get inTrial => !settings.isPro && trialDaysLeft > 0;
+  bool get inTrial => !fullEdition && !settings.isPro && trialDaysLeft > 0;
 
   /// Satın alınmış Pro ya da süren tanıtım denemesi.
-  bool get isProActive => settings.isPro || trialDaysLeft > 0;
+  bool get isProActive => fullEdition || settings.isPro || trialDaysLeft > 0;
 
   /// Kayıtları tek tek okur; bozuk bir kayıt diğerlerini götürmez.
   List<T> _parse<T>(dynamic v, T Function(Map<String, dynamic>) f) {

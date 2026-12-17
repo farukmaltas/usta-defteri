@@ -44,7 +44,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               leading: const IconBadge(Icons.workspace_premium, AppColors.amber),
               title: Text(l.t('proTitle')),
-              subtitle: Text(store.inTrial
+              subtitle: Text(AppStore.fullEdition
+                  ? l.t('fullEdition')
+                  : store.inTrial
                   ? l.t('trialLeft', {'days': '${store.trialDaysLeft}'})
                   : (store.isProActive ? l.t('proActive') : l.t('proFree'))),
               trailing: const Icon(Icons.chevron_right),

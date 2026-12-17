@@ -139,7 +139,9 @@ Future<void> showProDialog(BuildContext context, {String? reason}) {
           Text(l.t('proDesc')),
           const SizedBox(height: 12),
           Text(
-            store.inTrial
+            AppStore.fullEdition
+                ? l.t('fullEdition')
+                : store.inTrial
                 ? l.t('trialLeft', {'days': '${store.trialDaysLeft}'})
                 : (store.isProActive ? l.t('proActive') : l.t('trialEnded', {'days': '${AppStore.trialDays}'})),
             style: const TextStyle(fontWeight: FontWeight.bold),

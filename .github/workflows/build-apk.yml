@@ -69,10 +69,32 @@ jobs:
           done
           exit 1
 
+      # 1) Deneme sürümü: 14 gün tüm özellikler, sonra ücretsiz plan
+      - name: Deneme sürümünü ayır
+        run: cp build/app/outputs/flutter-apk/app-release.apk usta-defteri-deneme.apk
+
+      # 2) Tam sürüm: tüm Pro özellikleri süresiz açık (FULL_EDITION)
+      - name: Tam sürüm APK derle
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          APPCHECK_DEBUG_TOKEN: ${{ secrets.APPCHECK_DEBUG_TOKEN }}
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --build-number=${{ github.run_number }} --dart-define=APPCHECK_DEBUG_TOKEN="$APPCHECK_DEBUG_TOKEN" --dart-define=FULL_EDITION=true \
+              && cp build/app/outputs/flutter-apk/app-release.apk usta-defteri-tam.apk && exit 0
+            echo "Derleme denemesi $i başarısız; bekleniyor"; sleep $((i * 60))
+          done
+          exit 1
+
       - uses: actions/upload-artifact@v4
         with:
-          name: usta-defteri-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: usta-defteri-deneme-14-gun
+          path: usta-defteri-deneme.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: usta-defteri-tam-surum
+          path: usta-defteri-tam.apk
 
       # ---- Google Play paketi (AAB) ----
       # Yalnızca elle çalıştırıldığında ("Run workflow") ya da commit mesajında [aab] varsa derlenir.

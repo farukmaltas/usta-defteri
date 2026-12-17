@@ -11,7 +11,8 @@ import 'jobs_screen.dart';
 
 /// Haftalık şerit + seçili günün işleri.
 class AgendaScreen extends StatefulWidget {
-  const AgendaScreen({super.key});
+  final PreferredSizeWidget? modeBar;
+  const AgendaScreen({super.key, this.modeBar});
 
   @override
   State<AgendaScreen> createState() => _AgendaScreenState();
@@ -53,6 +54,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(DateFormat('MMMM y', s.languageCode).format(_selected)),
+        bottom: widget.modeBar,
         actions: [
           TextButton.icon(style: appBarButtonStyle(), onPressed: () => setState(_goToday), icon: const Icon(Icons.today), label: Text(l.t('today'))),
         ],

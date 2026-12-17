@@ -166,6 +166,7 @@ void main() {
 
   testWidgets('03 ajanda', (tester) async {
     await _pump(tester, _seed());
+    await _tap(tester, find.text('İşler'));
     await _tap(tester, find.text('Ajanda'));
     await _shot('03_ajanda');
   });
@@ -197,13 +198,13 @@ void main() {
 
   testWidgets('08 ayarlar', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.byTooltip('Ayarlar'));
     await _shot('08_ayarlar');
   });
 
   testWidgets('20 genel ayarlar', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.byTooltip('Ayarlar'));
     await _tap(tester, find.text('Hesap ve uygulama'));
     await _shot('20_genel_ayarlar');
   });
@@ -249,6 +250,18 @@ void main() {
     await _shot('27_araclar');
   });
 
+  testWidgets('29 para sekmesi', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Para'));
+    await _shot('29_para');
+  });
+
+  testWidgets('30 ekle menüsü', (tester) async {
+    await _pump(tester, _seed());
+    await _tap(tester, find.text('Ekle'));
+    await _shot('30_ekle');
+  });
+
   testWidgets('28 ilk kurulum', (tester) async {
     final store = AppStore()..attachDirectory(Directory.systemTemp.createTempSync('usta'));
     store.settings.trialStart = DateTime.now();
@@ -260,7 +273,7 @@ void main() {
 
   testWidgets('23 işletmem', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.byTooltip('Ayarlar'));
     await _tap(tester, find.text('İşletmem'));
     await _shot('23_isletmem');
   });
@@ -275,7 +288,7 @@ void main() {
 
   testWidgets('22 yardım', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.byTooltip('Ayarlar'));
     await _tap(tester, find.text('Yardım ve destek'));
     await _tap(tester, find.text('Yardım'));
     await tester.tap(find.text('İş ve teklif oluşturma'));
@@ -285,7 +298,7 @@ void main() {
 
   testWidgets('09 işletme bilgileri', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.byTooltip('Ayarlar'));
     await _tap(tester, find.text('İşletmem'));
     await _tap(tester, find.text('İşletme bilgileri'));
     await _shot('09_isletme_bilgileri');
@@ -299,19 +312,20 @@ void main() {
 
   testWidgets('11 koyu ayarlar', (tester) async {
     await _pump(tester, _seed(dark: true));
-    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.byTooltip('Ayarlar'));
     await _shot('11_koyu_ayarlar');
   });
 
   testWidgets('13 hızlı iş', (tester) async {
     await _pump(tester, _seed());
+    await _tap(tester, find.text('Ekle'));
     await _tap(tester, find.text('Hızlı iş'));
     await _shot('13_hizli_is');
   });
 
   testWidgets('14 çalışanlar', (tester) async {
     await _pump(tester, _seed());
-    await _tap(tester, find.text('Ayarlar'));
+    await _tap(tester, find.byTooltip('Ayarlar'));
     await _tap(tester, find.text('İşletmem'));
     await _tap(tester, find.text('Çalışanlar'));
     await _shot('14_calisanlar');
