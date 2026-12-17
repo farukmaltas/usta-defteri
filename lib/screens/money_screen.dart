@@ -143,7 +143,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
                     borderRadius: BorderRadius.circular(5),
                     child: SizedBox(
                       height: 8,
-                      child: Row(children: [
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (lateShare > 0) Expanded(flex: (lateShare * 1000).round(), child: const ColoredBox(color: Color(0xFFF07A6A))),
                         if (lateShare < 1)
                           Expanded(
@@ -166,7 +166,7 @@ class _MoneyScreenState extends State<MoneyScreen> {
             tile(l.t('collected'), r.collected, const Color(0xFFE8F6EE), const Color(0xFF157A4A),
                 () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MonthPaymentsScreen()))),
             const SizedBox(width: 8),
-            tile(l.t('outflow'), r.outflow, const Color(0xFFFDF0E8), const Color(0xFFA8461A),
+            tile(l.t('moneyOut'), r.outflow, const Color(0xFFFDF0E8), const Color(0xFFA8461A),
                 () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExpensesScreen()))),
             const SizedBox(width: 8),
             tile(l.t('stripCash'), r.cashFlow, const Color(0xFFEAF1FB), AppColors.navy,
@@ -241,6 +241,7 @@ class _DebtRow extends StatelessWidget {
     final initials = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
     final late = job.isOverdue;
     final days = late ? DateTime.now().difference(job.dueDate!).inDays : 0;
+    final dark = theme.brightness == Brightness.dark;
     return InkWell(
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => JobDetailScreen(jobId: job.id))),
       child: Padding(
@@ -270,8 +271,17 @@ class _DebtRow extends StatelessWidget {
             const SizedBox(height: 4),
             SizedBox(
               height: 32,
-              child: FilledButton.tonal(
-                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), visualDensity: VisualDensity.compact),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: late
+                      ? (dark ? const Color(0xFF1E5A3C) : const Color(0xFFE3F7EA))
+                      : (dark ? const Color(0xFF233F6E) : const Color(0xFFEAF1FB)),
+                  foregroundColor: late
+                      ? (dark ? Colors.white : const Color(0xFF137A3A))
+                      : (dark ? Colors.white : const Color(0xFF1E4FA8)),
+                ),
                 onPressed: () => late ? sendReminderWhatsApp(context, job) : showAddPaymentDialog(context, job),
                 child: Text(late ? 'WhatsApp' : l.t('todoTakePayment'), style: const TextStyle(fontSize: 12)),
               ),

@@ -306,16 +306,12 @@ class _Header extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  date,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFC9D6EA), fontSize: 13),
-                ),
-                const SizedBox(height: 2),
-                Text(greet, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-              ]),
+              child: Text(
+                date,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFC9D6EA), fontSize: 13),
+              ),
             ),
             IconButton.filled(
               tooltip: l.t('asstTitle'),
@@ -356,7 +352,11 @@ class _Header extends StatelessWidget {
               icon: const Icon(Icons.settings_outlined, size: 20),
             ),
           ]),
-          const SizedBox(height: 16),
+          Text(greet,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
           Material(
             color: Theme.of(context).cardColor,
             elevation: dark ? 0 : 2,
